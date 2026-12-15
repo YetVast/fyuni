@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/yetvastsolutions/yvs-guidelines/main/schemas/standards-manifest.schema.json",
+  "organization": "Yet Vast Solutions",
+  "product": "FYUni",
+  "guidelinesVersion": "1.2.2",
+  "guidelinesRepository": "https://github.com/yetvastsolutions/yvs-guidelines",
+  "status": "development",
+  "stack": {
+    "language": "typescript",
+    "frontend": "react",
+    "framework": "nextjs",
+    "frameworkRouter": "app",
+    "styling": "tailwindcss",
+    "uiComponents": "shadcn-ui",
+    "icons": "lucide",
+    "validation": "zod",
+    "authentication": "none",
+    "database": "none",
+    "storage": "none",
+    "hosting": "vercel",
+    "testingUnit": "vitest",
+    "testingE2E": "none"
+  },
+  "exceptions": [
+    {
+      "area": "authentication",
+      "description": "Authentication is intentionally omitted in V0.",
+      "reason": "FYUni V0 is a public game-discovery foundation; Yet Vast Auth integration for Fyudee identity is scheduled for V2."
+    },
+    {
+      "area": "database",
+      "description": "No database is provisioned in V0; catalogue data is stored as typed, Zod-validated local application data.",
+      "reason": "The V0 showcase catalogue consists of six static Fyugo entries and does not require Firestore persistence until V1/V2 player and game features."
+    },
+    {
+      "area": "storage",
+      "description": "No object storage service is used in V0; showcase artwork is served as static Next.js assets.",
+      "reason": "Static public artwork avoids unnecessary cloud infrastructure during V0."
+    },
+    {
+      "area": "uiComponents",
+      "description": "Local shadcn/ui-pattern components implemented on @base-ui/react and Tailwind CSS v4 with canonical YVS Visual Language v1.0 tokens.",
+      "reason": "Follows the YVS Base UI primitive mandate and avoids mixing Radix UI with Base UI."
+    }
+  ]
+}

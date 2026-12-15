@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Canonical YVS Visual Language v1.0 Tokens
+ * Reference standard: yvs-guidelines v1.2.2 (local implementation, no runtime dependency)
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #17121c;
+  --card: #ffffff;
+  --card-foreground: #17121c;
+  --popover: #ffffff;
+  --popover-foreground: #17121c;
+  --muted: #f4f1f6;
+  --muted-foreground: #655c6b;
+  --border: #ddd6e2;
+  --input: #ddd6e2;
+  --primary: #4b0084;
+  --primary-foreground: #ffffff;
+  --secondary: #f1edf4;
+  --secondary-foreground: #4b0084;
+  --accent: #ffff11;
+  --accent-foreground: #160020;
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --success: #16803c;
+  --success-foreground: #ffffff;
+  --warning: #a15c00;
+  --warning-foreground: #ffffff;
+  --ring: #4b0084;
+  --brand-border: #4b0084;
+  --yetvast-yellow: #ffff11;
+  --yetvast-indigo: #4b0084;
+  --radius: 0.375rem;
+}
+
+.dark {
+  --background: #09060d;
+  --foreground: #f8f5fa;
+  --card: #100b16;
+  --card-foreground: #f8f5fa;
+  --popover: #100b16;
+  --popover-foreground: #f8f5fa;
+  --muted: #17121f;
+  --muted-foreground: #b9afbf;
+  --border: #3a2450;
+  --input: #3a2450;
+  --primary: #ffff11;
+  --primary-foreground: #160020;
+  --secondary: #21152a;
+  --secondary-foreground: #f8f5fa;
+  --accent: #ffff11;
+  --accent-foreground: #160020;
+  --destructive: #ff6b6b;
+  --destructive-foreground: #240006;
+  --success: #55d98a;
+  --success-foreground: #06180d;
+  --warning: #ffc44d;
+  --warning-foreground: #241400;
+  --ring: #ffff11;
+  --brand-border: #4b0084;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ring: var(--ring);
+  --color-brand-border: var(--brand-border);
+  --color-yetvast-yellow: var(--yetvast-yellow);
+  --color-yetvast-indigo: var(--yetvast-indigo);
+
+  --radius-sm: calc(var(--radius) - 0.125rem);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.125rem);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
