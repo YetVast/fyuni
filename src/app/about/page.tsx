@@ -11,12 +11,26 @@ export const metadata: Metadata = {
   title: "About FYUni",
   description:
     "Learn about FYUni within the FYUniverse ecosystem by Yet Vast Solutions, GoLoc embedded Fyugos, izuzu guest play, platform terminology, and the V0.1-to-Future roadmap.",
+  alternates: {
+    canonical: "/about",
+  },
   openGraph: {
     title: "About FYUni — Digital Fyugo Platform",
     description:
       "Product identity, FYUniverse context, GoLoc discovery, izuzu guest access, terminology, and roadmap for FYUni.",
+    siteName: "FYUni",
     type: "website",
     url: "/about",
+  },
+  twitter: {
+    card: "summary",
+    title: "About FYUni — Digital Fyugo Platform",
+    description:
+      "Product identity, FYUniverse context, GoLoc discovery, izuzu guest access, terminology, and roadmap for FYUni.",
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 
@@ -49,6 +63,12 @@ export default function AboutPage() {
                 className={cn(buttonVariants({ variant: "accent", size: "md" }))}
               >
                 <span>Go Fyugo: 1s2d</span>
+              </Link>
+              <Link
+                href="/fyugos/ultimate-tic-tac-toe"
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
+              >
+                <span>Go Fyugo: Ultimate Tic-Tac-Toe</span>
               </Link>
               <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "md" }))}>
                 <span>Back to Home</span>

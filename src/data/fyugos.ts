@@ -20,6 +20,8 @@ const RAW_FYUGOS: unknown[] = [
     tagline: "Crack the hidden code using Spot-on and Displaced feedback.",
     description:
       "A precision number and logic code-breaking puzzle with 4–6 digit modes and 7-letter God Mode.",
+    seoDescription:
+      "Play 1s2d — Decode the Code inside FYUni. Crack hidden 4–6 digit codes or 7-letter God Mode sequences using Spot-on and Displaced clues.",
     overview:
       "1s2d — Decode the Code challenges you to deduce a secret sequence with zero repeated characters. Read Spot-on (S) and Displaced (D) clues across your attempts history, progress from 4-digit Easy up to 6-digit Hard, or test yourself in 7-letter God Mode.",
     category: "Logic",
@@ -37,12 +39,42 @@ const RAW_FYUGOS: unknown[] = [
     runtimeTarget: "FYUni Embedded Runtime (GoLoc)",
   },
   {
+    id: "fyugo-ultimate-tic-tac-toe",
+    slug: "ultimate-tic-tac-toe",
+    code: "FYU-08",
+    name: "Ultimate Tic-Tac-Toe",
+    subtitle: "The Ultimate Strategy Challenge",
+    tagline: "Win nine interlocking 3×3 micro boards where every move steers the next.",
+    description:
+      "A layered tactical strategy match across nine 3×3 boards with 1 Fyudee AI and 2 Fyudees local play.",
+    seoDescription:
+      "Play Ultimate Tic-Tac-Toe inside FYUni. Outsmart the AI in 1 Fyudee mode or challenge another player locally across nine tactical 3×3 micro boards.",
+    overview:
+      "Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge expands classic Tic-Tac-Toe into a 3×3 macro board of nine smaller 3×3 grids. Each cell you claim sends your opponent to the matching micro board, rewarding foresight, board control, and tactical sacrifices.",
+    category: "Strategy",
+    categorySlug: "strategy",
+    artwork: "/images/fyugos/ultimate-tic-tac-toe.jpg",
+    artworkAlt:
+      "Dark obsidian 3x3 macro strategy board containing nine glowing indigo-violet micro grids with luminous yellow X marks and cyan-violet O rings",
+    visualDirection:
+      "Nested obsidian 3×3 tactical board with luminous yellow X marks, cool cyan O marks, and highlighted active micro boards",
+    status: "playable",
+    executionMode: "embedded",
+    playableRoute: "/fyugos/ultimate-tic-tac-toe",
+    featured: true,
+    playerMode: "1 or 2 Fyudees · Guest Play",
+    sessionStyle: "Tactical Board Match · Embedded",
+    runtimeTarget: "FYUni Embedded Runtime (GoLoc)",
+  },
+  {
     id: "fyugo-number-nexus",
     slug: "number-nexus",
     code: "FYU-01",
     name: "Number Nexus",
     tagline: "Precision numerical deduction in an interconnected grid.",
     description: "Challenge your numerical reasoning through an engaging number puzzle.",
+    seoDescription:
+      "Preview Number Nexus on FYUni — a calm numerical deduction puzzle built around interconnected arithmetic grids and structured sequences.",
     overview:
       "Number Nexus invites players to trace arithmetic relationships, balance numerical sequences, and unlock structured grid pathways inside a calm, high-contrast puzzle space.",
     category: "Puzzle",
@@ -65,6 +97,8 @@ const RAW_FYUGOS: unknown[] = [
     name: "Memory Matrix",
     tagline: "Track evolving luminous patterns across escalating grids.",
     description: "Test your memory by identifying and remembering changing patterns.",
+    seoDescription:
+      "Explore Memory Matrix on FYUni, an upcoming visual recall challenge where evolving luminous grid patterns test your spatial concentration.",
     overview:
       "Memory Matrix challenges visual recall and spatial concentration as illuminated tile configurations shift, layer, and test how accurately a player can reconstruct each sequence.",
     category: "Memory",
@@ -87,6 +121,8 @@ const RAW_FYUGOS: unknown[] = [
     name: "Word Forge",
     tagline: "Shape precision vocabulary from shifting letter clusters.",
     description: "Explore vocabulary and solve word-based challenges.",
+    seoDescription:
+      "Discover Word Forge on FYUni — an upcoming vocabulary puzzle focused on crafting words, spotting roots, and linking shifting letter tiles.",
     overview:
       "Word Forge blends structured lexicon puzzles with tactile letter construction, encouraging players to spot roots, chains, and clever combinations under clean rules.",
     category: "Wordplay",
@@ -109,6 +145,8 @@ const RAW_FYUGOS: unknown[] = [
     name: "Quantum Match",
     tagline: "Align geometric states and outthink cascading combinations.",
     description: "Discover matching combinations and improve your strategic thinking.",
+    seoDescription:
+      "Learn about Quantum Match on FYUni, a geometric strategy showcase centered on orbital symmetry and forward-looking chain alignments.",
     overview:
       "Quantum Match pairs clean geometric symmetry with forward-looking tactical decisions, rewarding players who anticipate chain alignments several moves ahead.",
     category: "Strategy",
@@ -131,6 +169,8 @@ const RAW_FYUGOS: unknown[] = [
     name: "Pixel Quest",
     tagline: "Traverse a handcrafted pixel world built for exploration.",
     description: "Explore a pixel-inspired world through interactive adventures.",
+    seoDescription:
+      "Step inside the Pixel Quest preview on FYUni — a retro twilight adventure across stone citadels, winding paths, and beacon-lit ruins.",
     overview:
       "Pixel Quest brings narrative discovery and retro environmental storytelling to FYUni, guiding players across beacon-lit citadels, stone ruins, and interactive encounters.",
     category: "Adventure",
@@ -153,6 +193,8 @@ const RAW_FYUGOS: unknown[] = [
     name: "Brain Circuit",
     tagline: "Route live signals through interconnected logic networks.",
     description: "Solve logical challenges by connecting and arranging components.",
+    seoDescription:
+      "Inspect Brain Circuit on FYUni, an upcoming signal-routing logic challenge focused on wiring relays and clean electronic gate networks.",
     overview:
       "Brain Circuit turns deductive reasoning into tactile system design, asking players to wire relays, arrange logic gates, and complete clean signal circuits without wasted links.",
     category: "Logic",

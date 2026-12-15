@@ -8,12 +8,26 @@ export const metadata: Metadata = {
   title: "Explore Fyugos",
   description:
     "Browse the FYUni Fyugo catalogue and toggle GoLoc to launch embedded playable experiences directly in your browser.",
+  alternates: {
+    canonical: "/fyugos",
+  },
   openGraph: {
     title: "Explore Fyugos — FYUni",
     description:
       "Discover playable GoLoc Fyugos and upcoming interactive experiences on the FYUni platform.",
+    siteName: "FYUni",
     type: "website",
     url: "/fyugos",
+  },
+  twitter: {
+    card: "summary",
+    title: "Explore Fyugos — FYUni",
+    description:
+      "Discover playable GoLoc Fyugos and upcoming interactive experiences on the FYUni platform.",
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 

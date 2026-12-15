@@ -1,8 +1,38 @@
 import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { PLATFORM_COPY } from "@/data/platform";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "FYUniverse | Explore Interactive Fyugos on FYUni",
+  },
+  description:
+    "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "FYUniverse | Explore Interactive Fyugos on FYUni",
+    description:
+      "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
+    siteName: "FYUni",
+    type: "website",
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: "FYUniverse | Explore Interactive Fyugos on FYUni",
+    description:
+      "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
 
 export default function HomePage() {
   return (

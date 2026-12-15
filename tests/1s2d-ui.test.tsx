@@ -124,7 +124,22 @@ describe("1s2d refined interface and gameplay", () => {
     enterSequenceIntoBoxes("5234");
     expect(screen.getByText("Code Decoded!")).toBeInTheDocument();
     expect(screen.getByText("4S 0D")).toBeInTheDocument();
-    expect(screen.getByLabelText("Decoded secret sequence 5234")).toBeInTheDocument();
+    const decodedContainer = screen.getByLabelText("Decoded secret sequence 5234");
+    expect(decodedContainer).toBeInTheDocument();
+
+    // Success panel decoded boxes must use green success tokens (not YVS yellow bg-accent)
+    const decodedBoxes = Array.from(decodedContainer.querySelectorAll("span"));
+    expect(decodedBoxes).toHaveLength(4);
+    for (const box of decodedBoxes) {
+      expect(box).toHaveClass("bg-success", "text-success-foreground");
+      expect(box).not.toHaveClass("bg-accent");
+    }
+
+    // Unsuccessful attempts history boxes must remain unchanged (not green)
+    const historyBox = within(trailList).getByText("4");
+    expect(historyBox).toHaveClass("bg-background", "text-foreground");
+    expect(historyBox).not.toHaveClass("bg-success");
+
     expect(screen.getByText("Solved in 3 attempts")).toBeInTheDocument();
     expect(screen.getAllByText("Time: 00:05").length).toBeGreaterThanOrEqual(1);
 

@@ -36,13 +36,13 @@ export const PLATFORM_COPY = {
       "Playable Fyugos launch and run directly inside FYUni without forcing visitors across unrelated standalone websites or requiring an account before playing.",
     golocHeading: "FYUniverse, GoLoc & Instant Guest Play",
     golocSummary:
-      "While FYUniverse spans the broader gaming ecosystem, FYUni serves as its digital platform. GoLoc highlights embedded, playable Fyugos inside FYUni—starting with 1s2d — Decode the Code—where anyone can play immediately as an izuzu guest.",
+      "While FYUniverse spans the broader gaming ecosystem, FYUni serves as its digital platform. GoLoc highlights embedded, playable Fyugos inside FYUni—including 1s2d — Decode the Code and Ultimate Tic-Tac-Toe—where anyone can play immediately as an izuzu guest.",
   },
   footer: {
     description:
       "The unified digital platform within FYUniverse for discovering and entering Fyugos, built by Yet Vast Solutions.",
     statusNote:
-      "V0.1 Platform Release — 1s2d is playable inside GoLoc for izuzu guest sessions alongside six upcoming showcase Fyugos.",
+      "V0.1 Platform Release — 1s2d and Ultimate Tic-Tac-Toe are playable inside GoLoc for izuzu guest sessions alongside six upcoming showcase Fyugos.",
   },
 } as const;
 
@@ -75,7 +75,7 @@ export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
     term: "GoLoc",
     role: "Embedded Discovery",
     description:
-      "The discovery filter displaying Fyugos that are both playable and embedded directly inside FYUni, starting with 1s2d.",
+      "The discovery filter displaying Fyugos that are both playable and embedded directly inside FYUni, including 1s2d and Ultimate Tic-Tac-Toe.",
   },
   {
     term: "Go Fyugo",
@@ -100,15 +100,16 @@ export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
 export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
   {
     version: "V0 / V0.1",
-    title: "Platform Foundation & First Playable Fyugo",
+    title: "Platform Foundation & Embedded Playable Fyugos",
     status: "implemented",
     summary:
-      "Minimal FYUniverse welcome, /fyugos discovery with GoLoc, izuzu guest entry, and the first playable Fyugo: 1s2d — Decode the Code.",
+      "Minimal FYUniverse welcome, /fyugos discovery with GoLoc, izuzu guest entry, 1s2d — Decode the Code, and Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge.",
     items: [
       "Welcome to FYUniverse homepage, /fyugos catalogue, /fyugos/[slug] overviews, and About routes",
       "GoLoc discovery filter derived strictly from playable and embedded implementation status",
       "Lightweight izuzu browser-session guest access with zero login barriers",
       "1s2d — Decode the Code with Easy/Medium/Hard (4–6 digits), 7-letter God Mode, live timer, and newest-first history",
+      "Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge with 1 Fyudee AI mode and 2 Fyudees local play across nine 3×3 micro boards",
     ],
   },
   {

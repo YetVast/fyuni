@@ -9,12 +9,14 @@ describe("FYUni Fyugo Detail page (/fyugos/[slug]) and legacy redirects", () => 
     const staticParams = generateStaticParams();
     expect(staticParams).toHaveLength(6);
     expect(staticParams.some((param) => param.slug === "1s2d")).toBe(false);
+    expect(staticParams.some((param) => param.slug === "ultimate-tic-tac-toe")).toBe(false);
 
     const metadata = await generateMetadata({
       params: Promise.resolve({ slug: "number-nexus" }),
     });
     expect(metadata.title).toBe("Number Nexus");
     expect(metadata.openGraph?.title).toBe("Number Nexus — FYUni");
+    expect(metadata.alternates?.canonical).toBe("/fyugos/number-nexus");
   });
 
   it("renders honest Coming Soon unavailable state and /fyugos breadcrumb for showcase entries", async () => {
@@ -57,6 +59,12 @@ describe("FYUni Fyugo Detail page (/fyugos/[slug]) and legacy redirects", () => 
         params: Promise.resolve({ slug: "1s2d" }),
       }),
     ).rejects.toThrow("NEXT_REDIRECT:/fyugos/1s2d");
+
+    await expect(
+      LegacyGameDetailRedirectPage({
+        params: Promise.resolve({ slug: "ultimate-tic-tac-toe" }),
+      }),
+    ).rejects.toThrow("NEXT_REDIRECT:/fyugos/ultimate-tic-tac-toe");
 
     await expect(
       LegacyGameDetailRedirectPage({

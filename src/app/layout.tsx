@@ -22,18 +22,35 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: resolveSiteBaseUrl(),
   title: {
-    default: "FYUni — Digital Fyugo Platform",
+    default: "FYUniverse | Explore Interactive Fyugos on FYUni",
     template: "%s — FYUni",
   },
   description:
-    "Discover interactive experiences, challenge your mind, and explore the evolving world of FYUniverse through FYUni by Yet Vast Solutions.",
+    "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   openGraph: {
-    title: "FYUni — Digital Fyugo Platform",
+    title: "FYUniverse | Explore Interactive Fyugos on FYUni",
     description:
-      "Discover interactive experiences and explore the evolving world of FYUniverse through FYUni.",
+      "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
     siteName: "FYUni",
     type: "website",
     url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: "FYUniverse | Explore Interactive Fyugos on FYUni",
+    description:
+      "Explore FYUniverse through FYUni: discover interactive Fyugos, play logic and strategy challenges, and enjoy new digital experiences.",
   },
 };
 

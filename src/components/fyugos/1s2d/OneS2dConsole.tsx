@@ -469,7 +469,7 @@ export function OneS2dConsole() {
             {Array.from(revealedSecret).map((char, idx) => (
               <span
                 key={`won-secret-${idx}`}
-                className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] border border-brand-border bg-accent font-mono text-base font-semibold text-accent-foreground sm:h-11 sm:w-11"
+                className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] border border-transparent bg-success font-mono text-base font-semibold text-success-foreground sm:h-11 sm:w-11"
               >
                 {char}
               </span>

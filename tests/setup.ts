@@ -70,6 +70,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+vi.mock("next/font/google", () => ({
+  Inter: () => ({ variable: "--font-inter" }),
+  JetBrains_Mono: () => ({ variable: "--font-jetbrains-mono" }),
+}));
+
 vi.mock("next/image", () => ({
   default: function MockNextImage({
     src,

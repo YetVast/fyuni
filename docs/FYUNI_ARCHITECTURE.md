@@ -7,26 +7,27 @@ FYUni V0.1 is built as a focused **Next.js App Router** application using **Reac
 Key engineering principles followed in V0.1:
 
 - **Simplicity before infrastructure:** Zero database, authentication backend, CMS, or premature multi-game runtime engine.
-- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `ThemeToggle`, `MobileNav`, `Button`).
-- **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`.
-- **Clean separation of game logic and UI:** `1s2d` rules, Web Crypto code generation, validation, S/D scoring, and round state transitions live purely under `src/lib/fyugos/1s2d/` independently of React components.
+- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `UltimateTicTacToeConsole`, `UltimateBoard`, `ThemeToggle`, `MobileNav`, `Button`).
+- **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`, while shared Fyugo SEO generation lives in `src/lib/fyugo-metadata.ts`.
+- **Clean separation of game logic and UI:** Both `1s2d` (`src/lib/fyugos/1s2d/`) and `Ultimate Tic-Tac-Toe` (`src/lib/fyugos/ultimate-tic-tac-toe/`) isolate pure game rules, validation, state transitions, and AI search from React presentation components.
 
 ---
 
 ## 2. Route Structure (`src/app/`)
 
-| Route            | File                             | Rendering                                 | Purpose                                                            |
-| ---------------- | -------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
-| `/`              | `src/app/page.tsx`               | Server Component (Static)                 | Homepage: `Welcome to FYUniverse`, description, 2 navigation CTAs  |
-| `/fyugos`        | `src/app/fyugos/page.tsx`        | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search          |
-| `/fyugos/1s2d`   | `src/app/fyugos/1s2d/page.tsx`   | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                 |
-| `/fyugos/[slug]` | `src/app/fyugos/[slug]/page.tsx` | Server Component (`generateStaticParams`) | Fyugo detail view for showcase entries (or redirect for playable)  |
-| `/games`         | `src/app/games/page.tsx`         | Server Component (Redirect)               | Redirects legacy `/games` requests to `/fyugos`                    |
-| `/games/[slug]`  | `src/app/games/[slug]/page.tsx`  | Server Component (Redirect)               | Redirects legacy `/games/[slug]` requests to `/fyugos` equivalents |
-| `/about`         | `src/app/about/page.tsx`         | Server Component (Static)                 | Product overview, terminology glossary, and V0.1-to-Future roadmap |
-| `/robots.txt`    | `src/app/robots.ts`              | Metadata Route                            | Crawler instructions                                               |
-| `/sitemap.xml`   | `src/app/sitemap.ts`             | Metadata Route                            | Deduplicated sitemap listing `/`, `/fyugos`, `/about`, and Fyugos  |
-| `404`            | `src/app/not-found.tsx`          | Server Component                          | Graceful fallback for invalid routes or unknown slugs              |
+| Route                          | File                                           | Rendering                                 | Purpose                                                                     |
+| ------------------------------ | ---------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------- |
+| `/`                            | `src/app/page.tsx`                             | Server Component (Static)                 | Homepage: `Welcome to FYUniverse`, description, 2 navigation CTAs           |
+| `/fyugos`                      | `src/app/fyugos/page.tsx`                      | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search                   |
+| `/fyugos/1s2d`                 | `src/app/fyugos/1s2d/page.tsx`                 | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                          |
+| `/fyugos/ultimate-tic-tac-toe` | `src/app/fyugos/ultimate-tic-tac-toe/page.tsx` | Server Shell + Client Console             | Embedded playable **Ultimate Tic-Tac-Toe** Fyugo (`1 Fyudee` / `2 Fyudees`) |
+| `/fyugos/[slug]`               | `src/app/fyugos/[slug]/page.tsx`               | Server Component (`generateStaticParams`) | Fyugo detail view for showcase entries (or redirect for playable)           |
+| `/games`                       | `src/app/games/page.tsx`                       | Server Component (Redirect)               | Redirects legacy `/games` requests to `/fyugos`                             |
+| `/games/[slug]`                | `src/app/games/[slug]/page.tsx`                | Server Component (Redirect)               | Redirects legacy `/games/[slug]` requests to `/fyugos` equivalents          |
+| `/about`                       | `src/app/about/page.tsx`                       | Server Component (Static)                 | Product overview, terminology glossary, and V0.1-to-Future roadmap          |
+| `/robots.txt`                  | `src/app/robots.ts`                            | Metadata Route                            | Crawler instructions                                                        |
+| `/sitemap.xml`                 | `src/app/sitemap.ts`                           | Metadata Route                            | Deduplicated sitemap listing `/`, `/fyugos`, `/about`, and Fyugos           |
+| `404`                          | `src/app/not-found.tsx`                        | Server Component                          | Graceful fallback for invalid routes or unknown slugs                       |
 
 ---
 
@@ -38,9 +39,13 @@ src/
 │   ├── brand/FyuniMark.tsx              # Geometric SVG emblem using YVS Indigo & Yellow tokens
 │   ├── fyugos/                          # Reusable Fyugo title layout & embedded Fyugo UIs
 │   │   ├── FyugoTitleRow.tsx            # Centered title/subtitle + far-right Info popover
-│   │   └── 1s2d/
-│   │       ├── OneS2dConsole.tsx        # Controls, elapsed timer, Decode boxes, Success panel
-│   │       └── DecodingTrail.tsx        # Animated newest-first unsuccessful attempts history
+│   │   ├── 1s2d/
+│   │   │   ├── OneS2dConsole.tsx        # Controls, elapsed timer, Decode boxes, Success panel
+│   │   │   └── DecodingTrail.tsx        # Animated newest-first unsuccessful attempts history
+│   │   └── ultimate-tic-tac-toe/
+│   │       ├── MarkGlyph.tsx            # Geometric X and O SVG glyphs
+│   │       ├── UltimateBoard.tsx        # Responsive 3×3 macro grid of nine 3×3 micro boards
+│   │       └── UltimateTicTacToeConsole.tsx # Mode gate, turn status, AI cancellation, outcome UI
 │   ├── games/                           # Catalogue presentation & discovery
 │   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
 │   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
@@ -55,13 +60,12 @@ src/
 │   ├── fyugos.ts                        # Catalogue data & authoritative GoLoc/href helpers
 │   └── platform.ts                      # Platform copy, terminology, and roadmap definitions
 ├── lib/
-│   ├── fyugos/1s2d/                     # Pure gameplay engine
-│   │   ├── types.ts                     # Difficulty, clue, validation, and snapshot types
-│   │   ├── config.ts                    # Easy/Medium/Hard (4–6 digits) & God Mode (7 A–Z) configs
-│   │   ├── engine.ts                    # Fisher-Yates secret generation, validation, S/D & timer fmt
-│   │   └── game-state.ts                # Pure reducer, newest-first history & reveal/win guards
+│   ├── fyugos/
+│   │   ├── 1s2d/                        # Pure 1s2d engine (config, code gen, S/D scoring, reducer)
+│   │   └── ultimate-tic-tac-toe/        # Pure Ultimate Tic-Tac-Toe rules, state & alpha-beta AI
+│   ├── fyugo-metadata.ts                # Shared per-Fyugo SEO/OG/Twitter/canonical builder
 │   ├── guest-session.ts                 # Zod-validated sessionStorage izuzu session helper
-│   ├── site.ts                          # Safe metadataBase origin resolution
+│   ├── site.ts                          # Safe metadataBase & canonical URL origin resolution
 │   └── utils.ts                         # Tailwind class merging helper
 └── types/
     └── fyugo.ts                         # Zod schemas including executionMode & GoLoc refinements
@@ -108,12 +112,20 @@ Uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) so the centered `<
 
 - **Row 1:** Direct difficulty `<select>` (`Easy — 4 digits`, `Medium — 5 digits`, `Hard — 6 digits`, `God Mode — 7 letters`), **Reveal**, and **Restart**.
 - **Row 2:** `Time: MM:SS` elapsed timer starting on the first valid attempt (idle on page load and invalid guesses) and stopping immediately on win or reveal.
-- **Row 3:** Centered single-row `Decode` character boxes (`flex-nowrap`, responsive widths fitting up to 7 boxes on mobile) that auto-submit valid completed sequences, or the **Code Decoded!** success panel (**Go Again**) / **Round Revealed** panel when ended.
+- **Row 3:** Centered single-row `Decode` character boxes (`flex-nowrap`, responsive widths fitting up to 7 boxes on mobile) that auto-submit valid completed sequences, or the **Code Decoded!** success panel (**Go Again**, displaying decoded characters in green `bg-success` / `text-success-foreground`) / **Round Revealed** panel when ended.
 - **Row 4:** `DecodingTrail` displaying valid **unsuccessful** attempts **newest first** with `.animate-attempt-enter` (disabled under `prefers-reduced-motion: reduce`), strictly excluding the winning guess from history.
 
 ---
 
-## 7. Current Limitations
+## 7. Ultimate Tic-Tac-Toe Architecture (`src/lib/fyugos/ultimate-tic-tac-toe/` & `src/components/fyugos/ultimate-tic-tac-toe/`)
+
+- **Pure Rules (`rules.ts`):** Maintains explicit 9×9 board state (`boards`), per-micro-board outcomes (`active`, `won` + `winningLine`, `draw`), `forcedBoardIndex`, `currentPlayer`, `winningMacroLine`, and `lastMove`. Enforces forced-board routing, free-choice fallback when destination boards are won or drawn (including self-completed destination boards), and match-completion locks.
+- **Competent AI (`ai.ts`):** Iterative-deepening minimax with alpha-beta pruning, principal-variation & tactical move ordering, and a deterministic node budget (`chooseComputerMove`), prioritizing macro/micro wins, threat blocking, live macro-line potential, and safe destination routing.
+- **UI & Cancellation (`UltimateTicTacToeConsole.tsx`, `UltimateBoard.tsx`):** Begins on a mode-selection gate (**1 Fyudee** vs **2 Fyudees** + **Go**), uses `matchEpochRef` + `expectedMoveCount` reducer verification to invalidate stale async AI turns on restart/mode change, and keeps all nine micro boards square and visible inside mobile and desktop viewports without horizontal scrolling.
+
+---
+
+## 8. Current Limitations
 
 - **Client-Side Casual Scope:** Because V0.1 intentionally omits server persistence and authentication, `1s2d` secret generation and round state execute entirely client-side as a casual puzzle rather than a tamper-proof competitive leaderboard system.
 - **Ephemeral Progress:** Guest sessions (`sessionStorage`) and round decoding trails are cleared when the browser tab/session ends.

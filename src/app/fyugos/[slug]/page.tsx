@@ -16,6 +16,7 @@ import {
   getRelatedFyugos,
   isGoLocEligible,
 } from "@/data/fyugos";
+import { buildFyugoMetadata } from "@/lib/fyugo-metadata";
 import { cn } from "@/lib/utils";
 
 export interface FyugoDetailPageProps {
@@ -36,27 +37,14 @@ export async function generateMetadata({ params }: FyugoDetailPageProps): Promis
     return {
       title: "Fyugo Not Found",
       description: "The requested Fyugo entry could not be found on FYUni.",
+      robots: {
+        index: false,
+        follow: false,
+      },
     };
   }
 
-  const displayName = getFyugoDisplayName(fyugo);
-
-  return {
-    title: displayName,
-    description: `${fyugo.description} (${fyugo.category} · ${getFyugoStatusLabel(fyugo.status)} on FYUni)`,
-    openGraph: {
-      title: `${displayName} — FYUni`,
-      description: fyugo.description,
-      type: "website",
-      url: `/fyugos/${fyugo.slug}`,
-      images: [
-        {
-          url: fyugo.artwork,
-          alt: fyugo.artworkAlt,
-        },
-      ],
-    },
-  };
+  return buildFyugoMetadata(fyugo);
 }
 
 export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) {

@@ -47,6 +47,7 @@ export const FyugoSchema = z
     subtitle: z.string().min(1).optional(),
     tagline: z.string().min(1),
     description: z.string().min(1),
+    seoDescription: z.string().min(1).optional(),
     overview: z.string().min(1),
     category: FyugoCategorySchema,
     categorySlug: FyugoCategorySlugSchema,

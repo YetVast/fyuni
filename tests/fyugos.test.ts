@@ -17,12 +17,13 @@ import {
 import { FyugoSchema } from "@/types/fyugo";
 
 describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
-  it("contains 1s2d plus the six showcase Fyugos with unique local artwork", () => {
+  it("contains 1s2d, Ultimate Tic-Tac-Toe, and the six showcase Fyugos with unique local artwork", () => {
     const fyugos = getAllFyugos();
-    expect(fyugos).toHaveLength(7);
+    expect(fyugos).toHaveLength(8);
 
     const expectedNames = [
       "1s2d",
+      "Ultimate Tic-Tac-Toe",
       "Number Nexus",
       "Memory Matrix",
       "Word Forge",
@@ -50,10 +51,16 @@ describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
     const fyugos = getAllFyugos();
     const goLoc = getGoLocFyugos(fyugos);
 
-    expect(goLoc).toHaveLength(1);
-    expect(goLoc[0]?.slug).toBe("1s2d");
+    expect(goLoc).toHaveLength(2);
+    expect(goLoc.map((item) => item.slug)).toEqual(["1s2d", "ultimate-tic-tac-toe"]);
     expect(getFyugoDisplayName(goLoc[0]!)).toBe("1s2d — Decode the Code");
+    expect(getFyugoDisplayName(goLoc[1]!)).toBe(
+      "Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge",
+    );
     expect(getFyugoStatusLabel(goLoc[0]!.status)).toBe("Playable");
+    expect(getFyugoStatusLabel(goLoc[1]!.status)).toBe("Playable");
+    expect(goLoc[1]!.category).toBe("Strategy");
+    expect(goLoc[1]!.executionMode).toBe("embedded");
 
     expect(isGoLocEligible({ status: "playable", executionMode: "embedded" })).toBe(true);
     expect(isGoLocEligible({ status: "playable", executionMode: "external" })).toBe(false);
@@ -71,11 +78,14 @@ describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
 
   it("routes embedded playable Fyugos to their playable route and showcase entries to detail pages", () => {
     const oneS2d = getFyugoBySlug("1s2d");
+    const ultimate = getFyugoBySlug("ultimate-tic-tac-toe");
     const numberNexus = getFyugoBySlug("number-nexus");
 
     expect(oneS2d).toBeDefined();
+    expect(ultimate).toBeDefined();
     expect(numberNexus).toBeDefined();
     expect(getFyugoHref(oneS2d!)).toBe("/fyugos/1s2d");
+    expect(getFyugoHref(ultimate!)).toBe("/fyugos/ultimate-tic-tac-toe");
     expect(getFyugoHref(numberNexus!)).toBe("/fyugos/number-nexus");
   });
 
@@ -107,16 +117,20 @@ describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
     expect(categories.some((category) => category.name.includes("Game"))).toBe(false);
 
     const totalCount = categories.reduce((sum, category) => sum + category.count, 0);
-    expect(totalCount).toBe(7);
+    expect(totalCount).toBe(8);
 
     expect(filterFyugosByCategory("wordplay").activeCategory).toBe("wordplay");
     expect(filterFyugosByCategory("  LOGIC  ").fyugos.map((g) => g.slug)).toEqual([
       "1s2d",
       "brain-circuit",
     ]);
+    expect(filterFyugosByCategory("strategy").fyugos.map((g) => g.slug)).toEqual([
+      "ultimate-tic-tac-toe",
+      "quantum-match",
+    ]);
 
     expect(filterFyugosByCategory("../etc/passwd").activeCategory).toBe("all");
-    expect(filterFyugosByCategory(undefined).fyugos).toHaveLength(7);
+    expect(filterFyugosByCategory(undefined).fyugos).toHaveLength(8);
 
     const related = getRelatedFyugos("1s2d", 3);
     expect(related).toHaveLength(3);
