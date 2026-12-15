@@ -16,7 +16,7 @@ export default function NotFound() {
         The requested route or Fyugo slug does not exist in the current FYUni catalogue.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Link href="/games" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
+        <Link href="/fyugos" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
           <span>Explore Fyugos</span>
         </Link>
         <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "md" }))}>

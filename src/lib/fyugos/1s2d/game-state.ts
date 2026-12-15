@@ -28,6 +28,7 @@ export type OneS2dRoundAction =
   | { type: "submit-guess"; rawGuess: string }
   | { type: "request-difficulty-change"; difficultyId: OneS2dDifficultyId }
   | { type: "request-new-round" }
+  | { type: "reveal-secret" }
   | { type: "confirm-pending" }
   | { type: "cancel-pending" };
 
@@ -50,7 +51,7 @@ export function createInitialRoundState(
 
 /**
  * Projects internal round state into a UI-safe snapshot.
- * Keeps the secret code strictly inaccessible until the player wins the round.
+ * Keeps the secret code strictly inaccessible until the player wins or explicitly reveals the round.
  */
 export function getPublicRoundSnapshot(state: OneS2dRoundState): OneS2dPublicSnapshot {
   return {
@@ -58,7 +59,7 @@ export function getPublicRoundSnapshot(state: OneS2dRoundState): OneS2dPublicSna
     attempts: state.attempts,
     attemptCount: state.attempts.length,
     status: state.status,
-    revealedSecret: state.status === "won" ? state.secretCode : null,
+    revealedSecret: state.status === "won" || state.status === "revealed" ? state.secretCode : null,
     pendingConfirmation: state.pendingConfirmation,
     lastRejection: state.lastRejection,
   };
@@ -135,6 +136,19 @@ export function oneS2dRoundReducer(
       }
 
       return createInitialRoundState(state.difficultyId, codeGenerator);
+    }
+
+    case "reveal-secret": {
+      if (state.status !== "playing") {
+        return state;
+      }
+
+      return {
+        ...state,
+        status: "revealed",
+        pendingConfirmation: null,
+        lastRejection: null,
+      };
     }
 
     case "confirm-pending": {

@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import ExploreFyugosPage from "@/app/games/page";
+import ExploreFyugosPage from "@/app/fyugos/page";
+import LegacyGamesRedirectPage from "@/app/games/page";
 import { FyugoExplorer } from "@/components/games/FyugoExplorer";
 import { getAllFyugos } from "@/data/fyugos";
 
-describe("FYUni Explore Fyugos page and GoLoc explorer", () => {
+describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
   it("renders Explore Fyugos without Categories section or Featured Only toggle", () => {
     const { container } = render(<ExploreFyugosPage />);
 
@@ -38,5 +39,9 @@ describe("FYUni Explore Fyugos page and GoLoc explorer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Reset Filters/i }));
     expect(screen.getByText("6 / 6")).toBeInTheDocument();
+  });
+
+  it("redirects legacy /games route to /fyugos", () => {
+    expect(() => LegacyGamesRedirectPage()).toThrow("NEXT_REDIRECT:/fyugos");
   });
 });

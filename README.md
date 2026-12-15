@@ -6,8 +6,8 @@
 
 **V0.1 — Platform Evolution & First Playable Fyugo (`1s2d`)**
 
-- **GoLoc** surfaces embedded, playable Fyugos inside FYUni.
-- **1s2d — Decode the Code** is the first playable GoLoc Fyugo (`4–7` digit levels plus 4-letter **God Mode**).
+- **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
+- **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–7` digit levels plus 4-letter **God Mode**).
 - **izuzu** enables instant guest play using a lightweight, session-only browser identifier (`No login need, just go and have fun`).
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 
@@ -57,7 +57,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the FYUni application, or navigate directly to [http://localhost:3000/fyugos/1s2d](http://localhost:3000/fyugos/1s2d) to play **1s2d — Decode the Code** as **izuzu**.
+Open [http://localhost:3000](http://localhost:3000) to view the FYUni application, [http://localhost:3000/fyugos](http://localhost:3000/fyugos) to browse **Explore Fyugos**, or [http://localhost:3000/fyugos/1s2d](http://localhost:3000/fyugos/1s2d) to play **1s2d — Decode the Code**.
 
 > Note for Windows PowerShell when script execution policy is restricted: invoke `npm.cmd` (e.g., `npm.cmd run dev`).
 
@@ -67,23 +67,23 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 ├── src/
 │   ├── app/
 │   │   ├── about/page.tsx         # About FYUni, terminology, and roadmap
-│   │   ├── fyugos/page.tsx        # Redirects /fyugos to Explore Fyugos (/games)
+│   │   ├── fyugos/page.tsx        # Explore Fyugos + GoLoc & search discovery
+│   │   ├── fyugos/[slug]/page.tsx # Reusable Fyugo detail experience
 │   │   ├── fyugos/1s2d/page.tsx   # Embedded playable route for 1s2d — Decode the Code
-│   │   ├── games/page.tsx         # Explore Fyugos + GoLoc & search discovery
-│   │   ├── games/[slug]/page.tsx  # Reusable Fyugo detail experience
+│   │   ├── games/page.tsx         # Redirects legacy /games to /fyugos
+│   │   ├── games/[slug]/page.tsx  # Redirects legacy /games/[slug] to /fyugos equivalents
 │   │   ├── globals.css            # YVS Visual Language v1.0 light/dark CSS variables
 │   │   ├── layout.tsx             # Root layout, Inter/JetBrains Mono fonts, theme bootstrap
 │   │   ├── not-found.tsx          # Custom 404 page
-│   │   ├── page.tsx               # Public homepage
+│   │   ├── page.tsx               # Minimal homepage ("Enter the World of Fyugos")
 │   │   ├── robots.ts              # Robots metadata route
 │   │   └── sitemap.ts             # XML sitemap metadata route
 │   ├── components/
 │   │   ├── brand/                 # FyuniMark SVG emblem
-│   │   ├── fyugos/1s2d/           # OneS2dConsole, DifficultySelector, DecodingTrail, CodeKeypad
+│   │   ├── fyugos/1s2d/           # OneS2dConsole, DecodingTrail
 │   │   ├── games/                 # FyugoCard, FyugoExplorer (GoLoc), FyugoStatusBadge
 │   │   ├── guest/                 # IzuzuEntryCard, IzuzuBadge, useIzuzuSession
 │   │   ├── layout/                # SiteHeader, MobileNav, ThemeToggle, SiteFooter
-│   │   ├── sections/              # HeroSection, FeaturedFyugosSection, ExploreFyugosSection, AboutSection
 │   │   └── ui/                    # Base UI + CVA primitives (Button, Badge, Card, Separator)
 │   ├── data/
 │   │   ├── fyugos.ts              # Single source of truth for the catalogue & GoLoc selector

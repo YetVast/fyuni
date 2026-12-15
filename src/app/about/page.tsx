@@ -38,7 +38,7 @@ export default function AboutPage() {
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
-                href="/games"
+                href="/fyugos"
                 className={cn(buttonVariants({ variant: "primary", size: "md" }))}
               >
                 <span>Explore Fyugos</span>

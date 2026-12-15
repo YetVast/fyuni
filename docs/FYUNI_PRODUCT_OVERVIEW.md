@@ -20,13 +20,14 @@
 
 ## 3. V0.1 Experience
 
-In **V0.1**, FYUni evolves from a static showcase into its first playable release while keeping authentication and backend persistence intentionally deferred:
+In **V0.1**, FYUni delivers a focused public platform and its first playable embedded Fyugo while keeping authentication and backend persistence intentionally deferred:
 
-- **Homepage (`/`):** Hero (`"Enter the World of Fyugos."`), friendly **izuzu** guest entry (`"👻 Go as izuzu"` — `"No login need, just go and have fun"`), curated **Featured Fyugos**, interactive **Explore Fyugos** discovery with **GoLoc**, and **About FYUni**.
-- **Explore Fyugos (`/games`):** Full catalogue browser with **GoLoc** toggle (filtering strictly to embedded, playable Fyugos) and live search without category-navigation clutter.
-- **Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code**, a code-breaking logic puzzle playable immediately as **izuzu**.
-- **Fyugo Detail (`/games/[slug]`):** Overview presentation showing artwork, metadata, availability, and either a live **Go Fyugo** launch link (`1s2d`) or an honest **Coming Soon** state (showcase entries).
-- **About (`/about`):** Platform overview, terminology glossary, and V0/V0.1-to-Future roadmap.
+- **Homepage (`/`):** Minimal entry displaying the global navigation shell and the hero heading (**"Enter the World of Fyugos"**).
+- **Explore Fyugos (`/fyugos`):** Full catalogue browser with **izuzu** guest entry, **GoLoc** toggle (filtering strictly to embedded, playable Fyugos), and live search.
+- **Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code**, a focused two-state code-breaking puzzle (Instructions + Go screen → 5-row playable interface with Mode selector, Attempts/Reveal/Restart controls, direct single-row character input boxes, and chronological decoding history).
+- **Fyugo Detail (`/fyugos/[slug]`):** Overview presentation showing artwork, metadata, availability, and an honest **Coming Soon** state for showcase entries.
+- **Legacy Redirects (`/games`, `/games/[slug]`):** Redirect existing URLs seamlessly to their `/fyugos` equivalents.
+- **About (`/about`):** Platform overview, terminology glossary, and V0.1-to-Future roadmap.
 
 ### Current Catalogue
 
@@ -42,22 +43,22 @@ In **V0.1**, FYUni evolves from a static showcase into its first playable releas
 
 ## 4. izuzu Guest Experience
 
-- Visitors enter playable Fyugos directly using **Go as izuzu** (`No login need, just go and have fun`) with zero sign-up forms, emails, passwords, or personal data collection.
-- Entering a Fyugo establishes a lightweight browser-session record (`sessionStorage`) with an anonymous generated `sessionId` and display name `izuzu`.
-- Inside `1s2d`, a compact `👻 izuzu` badge identifies the active session.
+- Visitors can enter playable Fyugos from discovery and navigation using **Go as izuzu** (`No login need, just go and have fun`) with zero sign-up forms, emails, passwords, or personal data collection.
+- Entering `1s2d` establishes a lightweight browser-session record (`sessionStorage`) with an anonymous generated `sessionId` and display name `izuzu`.
 
 ## 5. First Embedded Playable Fyugo: 1s2d — Decode the Code
 
 **1s2d** is an embedded logic and number code-breaking challenge:
 
+- **Two-State Flow:** Opens on a clean instructions screen with a prominent **Go** button; an **Info** popover remains accessible in the title row during play.
 - **Difficulty Modes:**
-  - **Easy (Level 1):** 4 unique digits (`0–9`, leading zero allowed)
-  - **Medium (Level 2):** 5 unique digits (`0–9`, leading zero allowed)
-  - **Hard (Level 3):** 6 unique digits (`0–9`, leading zero allowed)
-  - **Expert (Level 4):** 7 unique digits (`0–9`, leading zero allowed)
-  - **God Mode:** 4 unique uppercase English letters (`A–Z`, lowercase normalized automatically)
-- **Feedback System:** Every valid guess returns distinct **Spot-on (`S`)** (right character, right position) and **Displaced (`D`)** (right character, wrong position) badges without double-counting.
-- **Decoding Trail:** Preserves every valid attempt chronologically with responsive layout and clear round controls (confirmation required before discarding an active round).
+  - **Easy — 4 digits** (`0–9`, leading zero allowed)
+  - **Medium — 5 digits** (`0–9`, leading zero allowed)
+  - **Hard — 6 digits** (`0–9`, leading zero allowed)
+  - **Expert — 7 digits** (`0–9`, leading zero allowed)
+  - **God Mode — 4 unique alphabetic characters** (`A–Z`, lowercase normalized automatically)
+- **Direct Input & Feedback:** Centered single-row character input boxes automatically submit when a valid sequence is completed and record **Spot-on (`S`)** and **Displaced (`D`)** counts chronologically in the attempts history.
+- **Round Controls:** **Attempts** jumps to the history, **Reveal** exposes the current secret sequence and marks the round revealed, and **Restart** / **Mode** confirm before discarding an active round.
 
 ## 6. Boundaries & Future Direction
 

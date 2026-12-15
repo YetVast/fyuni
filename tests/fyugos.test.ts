@@ -76,7 +76,7 @@ describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
     expect(oneS2d).toBeDefined();
     expect(numberNexus).toBeDefined();
     expect(getFyugoHref(oneS2d!)).toBe("/fyugos/1s2d");
-    expect(getFyugoHref(numberNexus!)).toBe("/games/number-nexus");
+    expect(getFyugoHref(numberNexus!)).toBe("/fyugos/number-nexus");
   });
 
   it("enforces GoLoc schema invariants on playableRoute", () => {

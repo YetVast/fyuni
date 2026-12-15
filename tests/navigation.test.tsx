@@ -12,7 +12,7 @@ describe("FYUni navigation, theming, footer, and about page", () => {
 
     expect(screen.getByRole("link", { name: /FYUni/i })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Explore Fyugos" })).toHaveAttribute("href", "/games");
+    expect(screen.getByRole("link", { name: "Explore Fyugos" })).toHaveAttribute("href", "/fyugos");
     expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
 
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();
@@ -43,7 +43,7 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     );
     expect(screen.getByRole("link", { name: "Number Nexus" })).toHaveAttribute(
       "href",
-      "/games/number-nexus",
+      "/fyugos/number-nexus",
     );
     expect(screen.getByRole("link", { name: "About FYUni" })).toHaveAttribute("href", "/about");
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();

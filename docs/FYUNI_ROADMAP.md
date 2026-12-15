@@ -6,18 +6,18 @@ This roadmap tracks FYUni's progressive evolution while maintaining a strict bou
 
 ## V0 / V0.1 — Platform Foundation & First Playable Fyugo (**Implemented**)
 
-Establish the public-facing FYUni website, discovery UX, **GoLoc** filtering, **izuzu** guest sessions, and the first embedded playable Fyugo (**1s2d — Decode the Code**).
+Establish the public-facing FYUni website, `/fyugos` discovery UX, **GoLoc** filtering, **izuzu** guest sessions, and the first embedded playable Fyugo (**1s2d — Decode the Code**).
 
 ### Implemented in V0 / V0.1
 
 - **Brand & Visual System:** Local YVS Visual Language v1.0 tokens (`#4B0084` Indigo-Violet, `#FFFF11` Yellow, neutral light/dark surfaces), `Inter` and `JetBrains Mono` typography, and FOUC-free light/dark theme switching.
-- **Navigation & Shell:** Streamlined header (`Home`, `Explore Fyugos`, `About`, live `👻 izuzu` badge), responsive mobile drawer (`@base-ui/react/dialog`) with **Go as izuzu** entry, and YVS-attributed footer (with Categories navigation and category browsing row removed).
-- **Homepage (`/`):** Hero (`"Enter the World of Fyugos."`), **izuzu** guest entry card (`"No login need, just go and have fun"`), Featured Fyugos, **Explore Fyugos** with **GoLoc** filtering and search, and About FYUni.
-- **GoLoc Discovery:** Authoritative `isGoLocEligible` rule filtering exclusively for Fyugos that are both `status: "playable"` and `executionMode: "embedded"`, automatically surfacing **1s2d — Decode the Code**.
-- **izuzu Guest Identity:** Ephemeral browser-session (`sessionStorage`) guest sessions using a generated anonymous session ID and `👻 izuzu` indicator, with zero authentication forms or backend storage.
-- **First Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code** featuring 4–7 digit difficulty levels, 4-letter **God Mode**, Web Crypto code generation, `S` (**Spot-on**) / `D` (**Displaced**) scoring, interactive keypad + keyboard validation, active-round reset/difficulty confirmation, and chronological decoding trail.
-- **Fyugo Detail Route (`/games/[slug]`):** Static-generated detail pages with bespoke cover artwork, metadata, live **Go Fyugo** link for playable entries or honest **Coming Soon** state for showcase entries, and related Fyugos.
-- **SEO & Reliability Foundations:** Per-route metadata, Open Graph tags, `sitemap.xml` (including `/fyugos/1s2d`), `robots.txt`, and custom `404` handling.
+- **Navigation & Shell:** Streamlined header (`Home`, `Explore Fyugos` → `/fyugos`, `About`, live `👻 izuzu` badge), responsive mobile drawer (`@base-ui/react/dialog`) with **Go as izuzu** entry, and YVS-attributed footer (with Categories navigation and category browsing row removed).
+- **Minimal Homepage (`/`):** Focused welcome screen displaying the global navigation shell and `"Enter the World of Fyugos"`.
+- **Explore Fyugos (`/fyugos`) & GoLoc Discovery:** Full catalogue grid with search and **GoLoc** filter derived strictly from `status: "playable"` and `executionMode: "embedded"`, surfacing **1s2d — Decode the Code** (`/fyugos/1s2d`), plus legacy `/games` and `/games/[slug]` redirects.
+- **izuzu Guest Identity:** Ephemeral browser-session (`sessionStorage`) guest sessions using a generated anonymous session ID, with zero authentication forms or backend storage.
+- **First Playable Embedded Fyugo (`/fyugos/1s2d`):** Focused two-state **1s2d — Decode the Code** console featuring an Instructions + **Go** screen, Info popover, 5-mode selector (4–7 digit levels + 4-letter **God Mode**), **Attempts** / **Reveal** / **Restart** controls, direct single-row character input boxes with auto-submit, Web Crypto code generation, `S` (**Spot-on**) / `D` (**Displaced**) scoring, and animated chronological attempts history.
+- **Fyugo Detail Route (`/fyugos/[slug]`):** Static-generated detail pages with bespoke cover artwork, metadata, honest **Coming Soon** state for showcase entries, and related Fyugos.
+- **SEO & Reliability Foundations:** Per-route metadata, Open Graph tags, `sitemap.xml` (`/`, `/fyugos`, `/about`, `/fyugos/1s2d`, and showcase routes), `robots.txt`, and custom `404` handling.
 
 ---
 

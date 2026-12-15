@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", href: "/" },
-  { label: "Explore Fyugos", href: "/games" },
+  { label: "Explore Fyugos", href: "/fyugos" },
   { label: "About", href: "/about" },
 ];
 

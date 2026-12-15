@@ -236,7 +236,7 @@ export function getFyugoHref(
   if (isGoLocEligible(fyugo) && fyugo.playableRoute) {
     return fyugo.playableRoute;
   }
-  return `/games/${fyugo.slug}`;
+  return `/fyugos/${fyugo.slug}`;
 }
 
 /**

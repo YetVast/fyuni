@@ -214,5 +214,20 @@ describe("1s2d gameplay round state machine", () => {
     state = oneS2dRoundReducer(state, { type: "confirm-pending" }, mockGenerator);
     expect(state.attempts).toHaveLength(0);
     expect(state.status).toBe("playing");
+
+    // Reveal exposes the secret, locks guesses, and allows immediate restart
+    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "abcd" }, mockGenerator);
+    state = oneS2dRoundReducer(state, { type: "reveal-secret" }, mockGenerator);
+    expect(state.status).toBe("revealed");
+    expect(getPublicRoundSnapshot(state).revealedSecret).toBe("WXYZ");
+
+    // Further guesses after reveal are ignored
+    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "wxyz" }, mockGenerator);
+    expect(state.attempts).toHaveLength(1);
+
+    // Restarting from revealed state starts fresh without confirmation
+    state = oneS2dRoundReducer(state, { type: "request-new-round" }, mockGenerator);
+    expect(state.status).toBe("playing");
+    expect(state.attempts).toHaveLength(0);
   });
 });

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAllFyugos, isGoLocEligible } from "@/data/fyugos";
+import { getAllFyugos, getFyugoHref, isGoLocEligible } from "@/data/fyugos";
 import { resolveSiteBaseUrl } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: `${baseUrl}/games`,
+      url: `${baseUrl}/fyugos`,
       lastModified,
       changeFrequency: "weekly",
       priority: 0.9,
@@ -27,23 +27,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  const fyugos = getAllFyugos();
-
-  const detailRoutes: MetadataRoute.Sitemap = fyugos.map((fyugo) => ({
-    url: `${baseUrl}/games/${fyugo.slug}`,
+  const fyugoRoutes: MetadataRoute.Sitemap = getAllFyugos().map((fyugo) => ({
+    url: `${baseUrl}${getFyugoHref(fyugo)}`,
     lastModified,
     changeFrequency: "weekly",
-    priority: 0.8,
+    priority: isGoLocEligible(fyugo) ? 0.95 : 0.8,
   }));
 
-  const playableRoutes: MetadataRoute.Sitemap = fyugos
-    .filter((fyugo) => isGoLocEligible(fyugo) && Boolean(fyugo.playableRoute))
-    .map((fyugo) => ({
-      url: `${baseUrl}${fyugo.playableRoute}`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.95,
-    }));
-
-  return [...staticRoutes, ...playableRoutes, ...detailRoutes];
+  return [...staticRoutes, ...fyugoRoutes];
 }

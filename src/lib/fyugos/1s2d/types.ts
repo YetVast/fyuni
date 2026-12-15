@@ -6,6 +6,7 @@ export interface OneS2dDifficultyConfig {
   id: OneS2dDifficultyId;
   levelLabel: string;
   name: string;
+  optionLabel: string;
   length: number;
   characterKind: OneS2dCharacterKind;
   charset: string;
@@ -39,7 +40,7 @@ export type GuessValidationResult =
       message: string;
     };
 
-export type OneS2dRoundStatus = "playing" | "won";
+export type OneS2dRoundStatus = "playing" | "won" | "revealed";
 
 export type OneS2dPendingConfirmation =
   { type: "new-round" } | { type: "change-difficulty"; targetDifficultyId: OneS2dDifficultyId };

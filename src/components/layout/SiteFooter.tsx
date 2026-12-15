@@ -42,7 +42,7 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
               </li>
               <li>
                 <Link
-                  href="/games"
+                  href="/fyugos"
                   className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Explore Fyugos
