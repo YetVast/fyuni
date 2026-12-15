@@ -8,7 +8,14 @@ import { FyugoStatusBadge } from "@/components/games/FyugoStatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAllFyugos, getFyugoBySlug, getFyugoStatusLabel, getRelatedFyugos } from "@/data/fyugos";
+import {
+  getAllFyugos,
+  getFyugoBySlug,
+  getFyugoDisplayName,
+  getFyugoStatusLabel,
+  getRelatedFyugos,
+  isGoLocEligible,
+} from "@/data/fyugos";
 import { cn } from "@/lib/utils";
 
 export interface FyugoDetailPageProps {
@@ -30,11 +37,13 @@ export async function generateMetadata({ params }: FyugoDetailPageProps): Promis
     };
   }
 
+  const displayName = getFyugoDisplayName(fyugo);
+
   return {
-    title: fyugo.name,
+    title: displayName,
     description: `${fyugo.description} (${fyugo.category} · ${getFyugoStatusLabel(fyugo.status)} on FYUni)`,
     openGraph: {
-      title: `${fyugo.name} — FYUni`,
+      title: `${displayName} — FYUni`,
       description: fyugo.description,
       type: "website",
       url: `/games/${fyugo.slug}`,
@@ -56,8 +65,9 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
     notFound();
   }
 
+  const displayName = getFyugoDisplayName(fyugo);
   const relatedFyugos = getRelatedFyugos(fyugo.slug, 3);
-  const isPlayable = fyugo.status === "playable";
+  const goLocPlayable = isGoLocEligible(fyugo) && Boolean(fyugo.playableRoute);
   const statusLabel = getFyugoStatusLabel(fyugo.status);
 
   return (
@@ -76,18 +86,11 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
               href="/games"
               className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Explore Games
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            <Link
-              href={`/games?category=${fyugo.categorySlug}`}
-              className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {fyugo.category}
+              Explore Fyugos
             </Link>
             <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <span aria-current="page" className="font-medium text-foreground">
-              {fyugo.name}
+              {displayName}
             </span>
           </nav>
 
@@ -112,11 +115,12 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
                     {fyugo.code}
                   </span>
                   <Badge tone="neutral">{fyugo.category}</Badge>
+                  {goLocPlayable ? <Badge tone="accent">GoLoc</Badge> : null}
                   <FyugoStatusBadge status={fyugo.status} />
                 </div>
 
                 <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                  {fyugo.name}
+                  {displayName}
                 </h1>
                 <p className="text-base leading-relaxed text-muted-foreground">{fyugo.tagline}</p>
               </div>
@@ -129,28 +133,28 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                   <div className="space-y-1">
                     <p className="font-medium text-foreground">
-                      {isPlayable
-                        ? "Playable directly inside FYUni"
-                        : "Showcase Entry — Not Yet Playable in V0"}
+                      {goLocPlayable
+                        ? "Embedded & Playable inside FYUni (GoLoc)"
+                        : "Showcase Entry — Coming Soon"}
                     </p>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      {isPlayable
-                        ? "This Fyugo is live in the shared FYUni runtime."
-                        : "This page previews the game concept and platform metadata. In-platform gameplay launches in V1 via the shared FYUni runtime."}
+                      {goLocPlayable
+                        ? "Enter directly as izuzu with zero login required—your session runs right inside FYUni."
+                        : "This page previews the Fyugo concept and platform metadata ahead of embedded availability."}
                     </p>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                {isPlayable ? (
-                  <button
-                    type="button"
+                {goLocPlayable && fyugo.playableRoute ? (
+                  <Link
+                    href={fyugo.playableRoute}
                     className={cn(buttonVariants({ variant: "primary", size: "lg" }))}
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
-                    <span>Launch Fyugo</span>
-                  </button>
+                    <span>Go Fyugo</span>
+                  </Link>
                 ) : (
                   <button
                     type="button"
@@ -162,7 +166,7 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
                     )}
                   >
                     <Lock className="h-4 w-4" aria-hidden="true" />
-                    <span>Coming Soon · Planned for V1</span>
+                    <span>Coming Soon</span>
                   </button>
                 )}
 
@@ -171,7 +175,7 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
                   className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>All Fyugos</span>
+                  <span>Explore Fyugos</span>
                 </Link>
               </div>
             </div>
@@ -195,12 +199,12 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
             <div className="lg:col-span-5">
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle>Game Information</CardTitle>
+                  <CardTitle>Fyugo Information</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <dl className="divide-y divide-border text-sm">
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-muted-foreground">Category</dt>
+                      <dt className="text-muted-foreground">Type</dt>
                       <dd className="font-medium text-foreground">{fyugo.category}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-2.5">
@@ -208,9 +212,9 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
                       <dd className="font-medium text-foreground">{statusLabel}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-muted-foreground">Playable Now</dt>
+                      <dt className="text-muted-foreground">GoLoc Embedded</dt>
                       <dd className="font-mono text-xs text-foreground">
-                        {isPlayable ? "Yes" : "No (Showcase Entry)"}
+                        {goLocPlayable ? "Yes (Playable Now)" : "No (Showcase Entry)"}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-2.5">
@@ -245,10 +249,10 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
               More Fyugos on FYUni
             </h2>
             <Link
-              href={`/games?category=${fyugo.categorySlug}`}
+              href="/games"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span>Filter {fyugo.category}</span>
+              <span>Explore Fyugos</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

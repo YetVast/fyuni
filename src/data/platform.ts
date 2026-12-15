@@ -15,103 +15,122 @@ export interface RoadmapPhase {
 export const PLATFORM_COPY = {
   brandName: "FYUni",
   parentOrg: "Yet Vast Solutions",
-  ecosystemName: "FYUniverse",
   hero: {
-    eyebrow: "Digital Gaming Platform",
-    ecosystemTag: "Part of FYUniverse",
-    headline: "Enter the World of Games.",
+    eyebrow: "Digital Fyugo Platform",
+    platformTag: "By Yet Vast Solutions",
+    headline: "Enter the World of Fyugos.",
     description:
-      "Discover games, challenge your mind and explore new digital experiences on FYUni.",
-    primaryCta: "Explore Games",
+      "Discover curated Fyugos, challenge your mind, and launch playable interactive experiences directly inside FYUni.",
+    primaryCta: "Explore Fyugos",
     secondaryCta: "Discover FYUni",
+  },
+  guestEntry: {
+    cta: "Go as izuzu",
+    caption: "No login need, just go and have fun",
+    badge: "izuzu",
   },
   about: {
     heading: "About FYUni",
     summary:
-      "FYUni is a digital gaming destination built to bring games and interactive experiences together in one place. Discover new Fyugos, explore different categories and experience a growing collection of games.",
+      "FYUni is a digital platform built by Yet Vast Solutions to bring Fyugos—playable and upcoming interactive experiences—together in one cohesive destination.",
     platformArchitectureNote:
-      "FYUni is engineered to evolve into a unified digital platform where Fyugos launch and run directly inside one cohesive destination rather than scattering players across disconnected standalone apps.",
-    ecosystemHeading: "FYUni inside the FYUniverse Ecosystem",
-    ecosystemSummary:
-      "FYUni is the online digital gaming platform within FYUniverse, the wider gaming ecosystem created under Yet Vast Solutions. While FYUniverse encompasses broader long-term gaming horizons across online experiences, community spaces, and creator initiatives, FYUni focuses on delivering the unified digital destination for discovering and playing Fyugos online.",
+      "Playable Fyugos launch and run directly inside FYUni without forcing visitors across unrelated standalone websites or requiring an account before playing.",
+    golocHeading: "GoLoc & Instant Guest Play",
+    golocSummary:
+      "GoLoc highlights every embedded, playable Fyugo inside FYUni, starting with 1s2d — Decode the Code. Anyone can jump straight in as an izuzu guest session with zero sign-up barriers while upcoming showcase Fyugos prepare for future release.",
   },
   footer: {
     description:
-      "The digital gaming platform within the FYUniverse ecosystem, built by Yet Vast Solutions.",
+      "The unified digital platform for discovering and entering Fyugos, built by Yet Vast Solutions.",
     statusNote:
-      "V0 Public Platform Foundation — showcase Fyugos are previewed prior to V1 runtime launch.",
+      "V0.1 Platform Release — 1s2d is playable inside GoLoc for izuzu guest sessions alongside six upcoming showcase Fyugos.",
   },
 } as const;
 
 export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
   {
     term: "FYUni",
-    role: "Digital Gaming Platform",
+    role: "Digital Fyugo Platform",
     description:
-      "The unified online destination where players discover, browse, and eventually play games directly inside the platform.",
+      "The unified online destination where visitors discover, browse, and enter playable Fyugos directly inside the platform.",
   },
   {
     term: "Fyugo",
-    role: "Individual Game",
-    description: "An individual game or interactive experience hosted and presented within FYUni.",
+    role: "Interactive Experience",
+    description:
+      "An individual interactive experience hosted and presented within FYUni—either embedded and playable or previewed as an upcoming release.",
+  },
+  {
+    term: "izuzu",
+    role: "Guest Player (V0 / V0.1)",
+    description:
+      "A lightweight, anonymous guest identity allowing anyone to enter playable Fyugos immediately without authentication.",
+  },
+  {
+    term: "GoLoc",
+    role: "Embedded Discovery",
+    description:
+      "The discovery filter displaying Fyugos that are both playable and embedded directly inside FYUni, starting with 1s2d.",
+  },
+  {
+    term: "Go Fyugo",
+    role: "Primary Entry Action",
+    description:
+      "The unified card action that launches embedded playable Fyugos or opens detail overviews for upcoming showcase entries.",
   },
   {
     term: "Fyudee",
-    role: "Player",
-    description: "A player exploring and experiencing Fyugos across the FYUni platform.",
-  },
-  {
-    term: "FYUniverse",
-    role: "Broader Gaming Ecosystem",
+    role: "Identified Player (V2)",
     description:
-      "The wider gaming ecosystem under Yet Vast Solutions spanning digital platforms, communities, and future creator initiatives.",
+      "An authenticated player identity planned for V2 via Yet Vast Auth with persisted progress and statistics.",
   },
   {
     term: "Fyudev",
-    role: "Game Creator (Future)",
+    role: "Creator (Future)",
     description:
-      "Independent creators and developers building and publishing new Fyugos into the ecosystem.",
+      "Independent creators and developers who will build and publish new Fyugos into FYUni.",
   },
   {
     term: "Fyuno Dev & Fyuniloc",
-    role: "Creator & Local Prototype Tools",
+    role: "Creator & Local Tools",
     description:
-      "Fyuniloc is the separate local runtime prototype; Fyuno Dev is the planned creator application kept distinct from the player platform.",
+      "Fyuniloc is the separate local runtime prototype; Fyuno Dev is the planned creator application kept distinct from FYUni.",
   },
 ] as const;
 
 export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
   {
-    version: "V0",
-    title: "Public Platform Foundation",
+    version: "V0 / V0.1",
+    title: "Platform Foundation & First Playable Fyugo",
     status: "implemented",
     summary:
-      "Public-facing FYUni discovery website, brand identity, and curated showcase catalogue.",
+      "Public FYUni discovery platform, GoLoc embedded filtering, izuzu guest entry, and the first playable Fyugo: 1s2d — Decode the Code.",
     items: [
-      "Public homepage and dedicated Explore Games & About routes",
-      "Six curated showcase Fyugos across Puzzle, Memory, Word Game, Strategy, Adventure, and Logic",
-      "Category browsing and reusable Fyugo detail pages with honest Coming Soon indicators",
+      "Homepage, Explore Fyugos catalogue, Fyugo detail overviews, and About routes",
+      "GoLoc discovery filter derived strictly from playable and embedded implementation status",
+      "Lightweight izuzu browser-session guest access with zero login barriers",
+      "1s2d — Decode the Code embedded with 4–7 digit levels, 4-letter God Mode, and S/D decoding trail",
     ],
   },
   {
     version: "V1",
-    title: "Playable Fyugos",
+    title: "Expanded Playable Fyugos",
     status: "planned",
-    summary: "Shared in-platform game execution environment inside FYUni.",
+    summary: "Bring additional showcase Fyugos online inside a shared FYUni runtime.",
     items: [
-      "Playable Fyugos hosted directly within FYUni",
-      "Consistent game launcher with loading, error, and exit states",
-      "Structured game definitions interpreted by a shared runtime",
+      "Multiple playable Fyugos hosted directly inside FYUni",
+      "Shared runtime launcher with loading, error boundary, and consistent exit flow",
+      "Structured runtime manifests alongside existing catalogue metadata",
     ],
   },
   {
     version: "V2",
-    title: "Player Identity & Progress",
+    title: "Fyudee Identity & Progress",
     status: "planned",
-    summary: "Yet Vast Auth integration and persistent Fyudee progression.",
+    summary: "Yet Vast Auth integration and persistent Fyudee player progression.",
     items: [
       "Fyudee sign-in and profiles via Yet Vast Auth",
-      "Score persistence, game history, and player statistics",
+      "Server-verified score persistence, round history, and player statistics",
       "Leaderboards and achievement foundations",
     ],
   },
@@ -119,11 +138,11 @@ export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
     version: "Future",
     title: "Creator Ecosystem",
     status: "planned",
-    summary: "Fyudev publishing pipeline powered by the separate Fyuno Dev application.",
+    summary: "Fyudev publishing pipeline powered by the standalone Fyuno Dev application.",
     items: [
       "Fyudev creator identity and publishing workflows",
       "Standalone Fyuno Dev application with YAI Studio integration",
-      "Game creation, validation, and publishing into FYUni",
+      "Fyugo creation, validation, and publishing into FYUni",
     ],
   },
 ] as const;

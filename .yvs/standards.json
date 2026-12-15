@@ -24,18 +24,18 @@
   "exceptions": [
     {
       "area": "authentication",
-      "description": "Authentication is intentionally omitted in V0.",
-      "reason": "FYUni V0 is a public game-discovery foundation; Yet Vast Auth integration for Fyudee identity is scheduled for V2."
+      "description": "Authentication is intentionally omitted in V0/V0.1; visitors play via lightweight izuzu guest sessions.",
+      "reason": "FYUni V0.1 prioritizes frictionless guest play; Yet Vast Auth integration for Fyudee identity is scheduled for V2."
     },
     {
       "area": "database",
-      "description": "No database is provisioned in V0; catalogue data is stored as typed, Zod-validated local application data.",
-      "reason": "The V0 showcase catalogue consists of six static Fyugo entries and does not require Firestore persistence until V1/V2 player and game features."
+      "description": "No database is provisioned in V0/V0.1; catalogue data is stored as typed, Zod-validated local application data.",
+      "reason": "The current catalogue consists of static typed Fyugo entries and does not require Firestore persistence until V1/V2 player features."
     },
     {
       "area": "storage",
-      "description": "No object storage service is used in V0; showcase artwork is served as static Next.js assets.",
-      "reason": "Static public artwork avoids unnecessary cloud infrastructure during V0."
+      "description": "No object storage service is used in V0/V0.1; Fyugo artwork is served as static Next.js assets.",
+      "reason": "Static public artwork avoids unnecessary cloud infrastructure during V0.1."
     },
     {
       "area": "uiComponents",

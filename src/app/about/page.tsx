@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "About FYUni",
   description:
-    "Learn about FYUni, its place within the FYUniverse ecosystem under Yet Vast Solutions, platform terminology, and the V0-to-Future roadmap.",
+    "Learn about FYUni by Yet Vast Solutions, GoLoc embedded Fyugos, izuzu guest play, platform terminology, and the V0.1-to-Future roadmap.",
   openGraph: {
-    title: "About FYUni — Digital Gaming Platform",
+    title: "About FYUni — Digital Fyugo Platform",
     description:
-      "Product foundation, terminology, and roadmap for FYUni inside the FYUniverse ecosystem.",
+      "Product identity, GoLoc discovery, izuzu guest access, terminology, and roadmap for FYUni.",
     type: "website",
     url: "/about",
   },
@@ -41,8 +41,14 @@ export default function AboutPage() {
                 href="/games"
                 className={cn(buttonVariants({ variant: "primary", size: "md" }))}
               >
-                <span>Explore Showcase Games</span>
+                <span>Explore Fyugos</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/fyugos/1s2d"
+                className={cn(buttonVariants({ variant: "accent", size: "md" }))}
+              >
+                <span>Go Fyugo: 1s2d</span>
               </Link>
               <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "md" }))}>
                 <span>Back to Home</span>
@@ -52,10 +58,10 @@ export default function AboutPage() {
 
           <div className="mt-10 rounded-[var(--radius)] border border-brand-border bg-card p-6">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              {PLATFORM_COPY.about.ecosystemHeading}
+              {PLATFORM_COPY.about.golocHeading}
             </h2>
             <p className="mt-2 max-w-4xl text-sm leading-relaxed text-muted-foreground">
-              {PLATFORM_COPY.about.ecosystemSummary}
+              {PLATFORM_COPY.about.golocSummary}
             </p>
           </div>
         </div>
@@ -77,16 +83,16 @@ export default function AboutPage() {
               Platform Terminology
             </h2>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              Distinct names keep the player platform, games, ecosystem, and creator tooling clearly
-              separated as FYUni grows.
+              Distinct names keep the FYUni platform, Fyugos, GoLoc discovery, izuzu guest play, and
+              future creator tooling clearly separated as FYUni grows.
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PLATFORM_TERMINOLOGY.map((entry) => (
               <Card key={entry.term} className="h-full">
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle className="font-mono text-base">{entry.term}</CardTitle>
                     <Badge tone="neutral">{entry.role}</Badge>
                   </div>
@@ -117,8 +123,8 @@ export default function AboutPage() {
               Platform Roadmap
             </h2>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              FYUni distinguishes implemented V0 capabilities from future runtime, player identity,
-              and creator milestones.
+              FYUni distinguishes implemented V0 / V0.1 capabilities from future runtime expansion,
+              Fyudee identity, and creator milestones.
             </p>
           </div>
 

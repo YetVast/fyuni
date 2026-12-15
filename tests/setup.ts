@@ -3,12 +3,9 @@ import { cleanup } from "@testing-library/react";
 import React from "react";
 import { afterEach, vi } from "vitest";
 
-if (
-  typeof window !== "undefined" &&
-  (!window.localStorage || typeof window.localStorage.clear !== "function")
-) {
+function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
-  const memoryStorage: Storage = {
+  return {
     get length() {
       return store.size;
     },
@@ -28,16 +25,50 @@ if (
       store.set(key, String(value));
     },
   };
-  Object.defineProperty(window, "localStorage", {
-    value: memoryStorage,
-    configurable: true,
-    writable: true,
-  });
 }
+
+if (typeof window !== "undefined") {
+  if (!window.localStorage || typeof window.localStorage.clear !== "function") {
+    Object.defineProperty(window, "localStorage", {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  }
+  if (!window.sessionStorage || typeof window.sessionStorage.clear !== "function") {
+    Object.defineProperty(window, "sessionStorage", {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  }
+}
+
+export const mockRouterPush = vi.fn();
 
 afterEach(() => {
   cleanup();
+  mockRouterPush.mockReset();
+  if (typeof window !== "undefined") {
+    window.sessionStorage.clear();
+  }
 });
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockRouterPush,
+    replace: vi.fn(),
+    back: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/",
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  }),
+}));
 
 vi.mock("next/image", () => ({
   default: function MockNextImage({

@@ -13,11 +13,11 @@ export default function NotFound() {
         This FYUni destination could not be found.
       </h1>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        The requested page or Fyugo showcase slug does not exist in the current V0 catalogue.
+        The requested route or Fyugo slug does not exist in the current FYUni catalogue.
       </p>
       <div className="flex flex-wrap gap-3">
         <Link href="/games" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
-          <span>Explore Games</span>
+          <span>Explore Fyugos</span>
         </Link>
         <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "md" }))}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />

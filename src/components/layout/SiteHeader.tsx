@@ -1,13 +1,12 @@
-import { Lock } from "lucide-react";
 import Link from "next/link";
 import { FyuniMark } from "@/components/brand/FyuniMark";
+import { IzuzuBadge } from "@/components/guest/IzuzuBadge";
 import { MobileNav, type NavItem } from "@/components/layout/MobileNav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 export const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", href: "/" },
-  { label: "Explore Games", href: "/games" },
-  { label: "Categories", href: "/games#categories" },
+  { label: "Explore Fyugos", href: "/games" },
   { label: "About", href: "/about" },
 ];
 
@@ -20,12 +19,7 @@ export function SiteHeader() {
           className="inline-flex items-center gap-2.5 rounded-[var(--radius)] py-1 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <FyuniMark />
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold tracking-tight">FYUni</span>
-            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-              FYUniverse
-            </span>
-          </div>
+          <span className="text-base font-semibold tracking-tight">FYUni</span>
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
@@ -42,16 +36,16 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Fyudee player accounts via Yet Vast Auth are planned for V2"
-            className="hidden h-10 cursor-not-allowed items-center gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3 text-xs font-medium text-muted-foreground opacity-85 md:inline-flex"
+          <Link
+            href="/fyugos/1s2d"
+            aria-label="Enter GoLoc playable Fyugo as izuzu"
+            className="hidden rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:inline-flex"
           >
-            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Fyudee · V2</span>
-          </button>
+            <IzuzuBadge
+              showSessionTag={false}
+              className="h-10 px-3 transition-colors duration-200 hover:bg-muted"
+            />
+          </Link>
           <MobileNav items={PRIMARY_NAV_ITEMS} />
         </div>
       </div>

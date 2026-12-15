@@ -1,30 +1,42 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import GamesPage from "@/app/games/page";
+import ExploreFyugosPage from "@/app/games/page";
+import { FyugoExplorer } from "@/components/games/FyugoExplorer";
+import { getAllFyugos } from "@/data/fyugos";
 
-describe("FYUni Explore Games page", () => {
-  it("applies validated URL category query filtering and renders all six categories", async () => {
-    const view = await GamesPage({
-      searchParams: Promise.resolve({ category: "strategy" }),
-    });
-    render(view);
+describe("FYUni Explore Fyugos page and GoLoc explorer", () => {
+  it("renders Explore Fyugos without Categories section or Featured Only toggle", () => {
+    const { container } = render(<ExploreFyugosPage />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Explore Games" })).toBeInTheDocument();
-    expect(screen.getByText("1 / 6")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Quantum Match" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Categories" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Filter Puzzle/i })).toHaveAttribute(
+    expect(screen.getByRole("heading", { level: 1, name: "Explore Fyugos" })).toBeInTheDocument();
+    expect(screen.getByText("7 / 7")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Categories" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Featured Only/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Go as izuzu/i })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/FYUniverse/i);
+    expect(container.textContent).not.toMatch(/\b(game|games)\b/i);
+
+    const goLocButton = screen.getByRole("button", { name: /GoLoc/i });
+    fireEvent.click(goLocButton);
+
+    expect(screen.getByText("1 / 7")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1s2d — Decode the Code" })).toHaveAttribute(
       "href",
-      "/games?category=puzzle",
+      "/fyugos/1s2d",
     );
   });
 
-  it("falls back to all Fyugos when category query parameter is untrusted", async () => {
-    const view = await GamesPage({
-      searchParams: Promise.resolve({ category: "not-a-category" }),
-    });
-    render(view);
+  it("displays a clear GoLoc empty state when no embedded playable Fyugos exist", () => {
+    const showcaseOnly = getAllFyugos().filter((item) => item.status === "coming-soon");
+    render(<FyugoExplorer fyugos={showcaseOnly} />);
 
+    fireEvent.click(screen.getByRole("button", { name: /GoLoc/i }));
+
+    expect(
+      screen.getByText("No embedded playable Fyugos are currently available in GoLoc."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Reset Filters/i }));
     expect(screen.getByText("6 / 6")).toBeInTheDocument();
   });
 });

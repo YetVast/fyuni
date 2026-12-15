@@ -2,7 +2,7 @@
   "name": "fyuni",
   "version": "0.1.0",
   "private": true,
-  "description": "FYUni — Digital gaming platform within the FYUniverse ecosystem by Yet Vast Solutions.",
+  "description": "FYUni — Digital Fyugo platform by Yet Vast Solutions.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

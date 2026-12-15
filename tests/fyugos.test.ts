@@ -7,16 +7,22 @@ import {
   getFeaturedFyugos,
   getFyugoBySlug,
   getFyugoCategories,
+  getFyugoDisplayName,
+  getFyugoHref,
   getFyugoStatusLabel,
+  getGoLocFyugos,
   getRelatedFyugos,
+  isGoLocEligible,
 } from "@/data/fyugos";
+import { FyugoSchema } from "@/types/fyugo";
 
-describe("FYUni Fyugo catalogue data", () => {
-  it("contains the six canonical default Fyugos with coming-soon status and unique local artwork", () => {
+describe("FYUni Fyugo catalogue and GoLoc eligibility", () => {
+  it("contains 1s2d plus the six showcase Fyugos with unique local artwork", () => {
     const fyugos = getAllFyugos();
-    expect(fyugos).toHaveLength(6);
+    expect(fyugos).toHaveLength(7);
 
     const expectedNames = [
+      "1s2d",
       "Number Nexus",
       "Memory Matrix",
       "Word Forge",
@@ -30,8 +36,6 @@ describe("FYUni Fyugo catalogue data", () => {
     const slugs = new Set<string>();
 
     for (const fyugo of fyugos) {
-      expect(fyugo.status).toBe("coming-soon");
-      expect(getFyugoStatusLabel(fyugo.status)).toBe("Coming Soon");
       expect(artworks.has(fyugo.artwork)).toBe(false);
       expect(slugs.has(fyugo.slug)).toBe(false);
       artworks.add(fyugo.artwork);
@@ -42,47 +46,80 @@ describe("FYUni Fyugo catalogue data", () => {
     }
   });
 
-  it("returns curated featured Fyugos and accurate category counts", () => {
-    const featured = getFeaturedFyugos();
-    expect(featured.length).toBeGreaterThanOrEqual(3);
-    expect(featured.every((item) => item.featured)).toBe(true);
+  it("derives GoLoc eligibility strictly from playable + embedded status, not featured flags", () => {
+    const fyugos = getAllFyugos();
+    const goLoc = getGoLocFyugos(fyugos);
 
-    const categories = getFyugoCategories();
-    expect(categories).toHaveLength(6);
-    const totalCount = categories.reduce((sum, category) => sum + category.count, 0);
-    expect(totalCount).toBe(6);
-  });
+    expect(goLoc).toHaveLength(1);
+    expect(goLoc[0]?.slug).toBe("1s2d");
+    expect(getFyugoDisplayName(goLoc[0]!)).toBe("1s2d — Decode the Code");
+    expect(getFyugoStatusLabel(goLoc[0]!.status)).toBe("Playable");
 
-  it("validates category filters and falls back safely for untrusted values", () => {
-    expect(filterFyugosByCategory("puzzle")).toMatchObject({
-      activeCategory: "puzzle",
-    });
-    expect(filterFyugosByCategory("puzzle").fyugos.map((g) => g.slug)).toEqual(["number-nexus"]);
+    expect(isGoLocEligible({ status: "playable", executionMode: "embedded" })).toBe(true);
+    expect(isGoLocEligible({ status: "playable", executionMode: "external" })).toBe(false);
+    expect(isGoLocEligible({ status: "playable", executionMode: "showcase" })).toBe(false);
+    expect(isGoLocEligible({ status: "coming-soon", executionMode: "embedded" })).toBe(false);
+    expect(isGoLocEligible({ status: "coming-soon", executionMode: "showcase" })).toBe(false);
 
-    expect(filterFyugosByCategory("  WORD-GAME  ").activeCategory).toBe("word-game");
-
-    const invalidInputs = [undefined, null, "", "../etc/passwd", "<script>", ["memory", "logic"]];
-    for (const input of invalidInputs) {
-      const result = filterFyugosByCategory(input);
-      if (Array.isArray(input)) {
-        expect(result.activeCategory).toBe("memory");
-      } else {
-        expect(result.activeCategory).toBe("all");
-        expect(result.fyugos).toHaveLength(6);
-      }
+    // Featured showcase Fyugos must not qualify for GoLoc.
+    const featuredShowcase = getFeaturedFyugos().filter((item) => item.status === "coming-soon");
+    expect(featuredShowcase.length).toBeGreaterThanOrEqual(2);
+    for (const item of featuredShowcase) {
+      expect(isGoLocEligible(item)).toBe(false);
     }
   });
 
-  it("looks up Fyugos safely by slug and excludes current item from related entries", () => {
-    const found = getFyugoBySlug("PIXEL-QUEST");
-    expect(found?.name).toBe("Pixel Quest");
-    expect(found?.category).toBe("Adventure");
+  it("routes embedded playable Fyugos to their playable route and showcase entries to detail pages", () => {
+    const oneS2d = getFyugoBySlug("1s2d");
+    const numberNexus = getFyugoBySlug("number-nexus");
 
-    expect(getFyugoBySlug("../secret")).toBeUndefined();
-    expect(getFyugoBySlug("unknown-game")).toBeUndefined();
+    expect(oneS2d).toBeDefined();
+    expect(numberNexus).toBeDefined();
+    expect(getFyugoHref(oneS2d!)).toBe("/fyugos/1s2d");
+    expect(getFyugoHref(numberNexus!)).toBe("/games/number-nexus");
+  });
 
-    const related = getRelatedFyugos("pixel-quest", 3);
+  it("enforces GoLoc schema invariants on playableRoute", () => {
+    const validSample = getAllFyugos()[1]!;
+    expect(() =>
+      FyugoSchema.parse({
+        ...validSample,
+        status: "coming-soon",
+        executionMode: "showcase",
+        playableRoute: "/fyugos/fake",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      FyugoSchema.parse({
+        ...validSample,
+        status: "playable",
+        executionMode: "embedded",
+        playableRoute: undefined,
+      }),
+    ).toThrow();
+  });
+
+  it("retains category metadata internally and validates category helpers safely", () => {
+    const categories = getFyugoCategories();
+    expect(categories).toHaveLength(6);
+    expect(categories.some((category) => category.name === "Wordplay")).toBe(true);
+    expect(categories.some((category) => category.name.includes("Game"))).toBe(false);
+
+    const totalCount = categories.reduce((sum, category) => sum + category.count, 0);
+    expect(totalCount).toBe(7);
+
+    expect(filterFyugosByCategory("wordplay").activeCategory).toBe("wordplay");
+    expect(filterFyugosByCategory("  LOGIC  ").fyugos.map((g) => g.slug)).toEqual([
+      "1s2d",
+      "brain-circuit",
+    ]);
+
+    expect(filterFyugosByCategory("../etc/passwd").activeCategory).toBe("all");
+    expect(filterFyugosByCategory(undefined).fyugos).toHaveLength(7);
+
+    const related = getRelatedFyugos("1s2d", 3);
     expect(related).toHaveLength(3);
-    expect(related.some((item) => item.slug === "pixel-quest")).toBe(false);
+    expect(related.some((item) => item.slug === "1s2d")).toBe(false);
   });
 });

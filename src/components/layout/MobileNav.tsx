@@ -1,10 +1,11 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Lock, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { FyuniMark } from "@/components/brand/FyuniMark";
+import { IzuzuEntryCard } from "@/components/guest/IzuzuEntryCard";
 
 export interface NavItem {
   label: string;
@@ -57,18 +58,7 @@ export function MobileNav({ items }: MobileNavProps) {
           </nav>
 
           <div className="mt-6 border-t border-border pt-6">
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[var(--radius)] border border-border bg-muted/70 px-4 text-sm font-medium text-muted-foreground opacity-85"
-            >
-              <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Fyudee Accounts · V2</span>
-            </button>
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Player identity and Yet Vast Auth sign-in are planned for V2.
-            </p>
+            <IzuzuEntryCard compact onEnter={() => setOpen(false)} />
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

@@ -1,62 +1,66 @@
 # FYUni — Product Overview
 
-## 1. Product Identity & Hierarchy
+## 1. Product Identity
 
-FYUni operates within a clearly defined three-tier brand and product structure under **Yet Vast Solutions (YVS)**:
+**FYUni** is the digital **Fyugo** platform developed by **Yet Vast Solutions (YVS)**. It provides one cohesive online destination where visitors discover curated **Fyugos** and launch embedded playable experiences directly in the browser without jumping across disconnected standalone apps.
 
-1. **Yet Vast Solutions (YVS)** — The parent organization responsible for engineering standards, governance, and product stewardship.
-2. **FYUniverse** — The broader gaming ecosystem spanning long-term digital and physical gaming horizons, communities, collaborations, and independent game creators.
-3. **FYUni** — The digital gaming platform within FYUniverse. FYUni is the primary online destination where players discover, access, and eventually play games directly in the browser.
+## 2. Canonical Product Terminology
 
-FYUni is an integral part of FYUniverse, not the entirety of the ecosystem.
+| Term          | Meaning                                                  | Current Presence                                      |
+| ------------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| **FYUni**     | Digital Fyugo platform                                   | Implemented (public web platform + embedded GoLoc)    |
+| **Fyugo**     | Individual interactive experience                        | Implemented (`1s2d` playable + 6 showcase entries)    |
+| **izuzu**     | Guest player identity                                    | Implemented (lightweight session-only guest access)   |
+| **GoLoc**     | Discovery collection/filter for embedded playable Fyugos | Implemented (derived from playable + embedded rules)  |
+| **Go Fyugo**  | Primary card/detail CTA to enter an experience           | Implemented across cards and detail views             |
+| **Fyudee**    | Authenticated player identity                            | Planned for V2 via Yet Vast Auth                      |
+| **Fyudev**    | Independent Fyugo creator                                | Documented as future ecosystem role                   |
+| **Fyuno Dev** | Future standalone downloadable creator application       | Documented as future capability (distinct from FYUni) |
+| **Fyuniloc**  | Existing local development/runtime prototype             | Referenced in documentation only; kept separate       |
 
-## 2. Product Vision
+## 3. V0.1 Experience
 
-FYUni is designed to become a unified digital gaming destination where players do not have to jump across unrelated standalone apps for every game. Over successive releases, a player (**Fyudee**) will be able to:
+In **V0.1**, FYUni evolves from a static showcase into its first playable release while keeping authentication and backend persistence intentionally deferred:
 
-1. Visit FYUni and explore available **Fyugos**.
-2. Browse games by category and curated selections.
-3. Open a Fyugo's detail page to review its concept, readiness, and metadata.
-4. Launch and play games directly inside FYUni's shared execution environment (planned for V1).
-5. Maintain a player identity, history, scores, and achievements (planned for V2).
-6. Experience new titles created and published by **Fyudevs** (future creator ecosystem).
+- **Homepage (`/`):** Hero (`"Enter the World of Fyugos."`), friendly **izuzu** guest entry (`"👻 Go as izuzu"` — `"No login need, just go and have fun"`), curated **Featured Fyugos**, interactive **Explore Fyugos** discovery with **GoLoc**, and **About FYUni**.
+- **Explore Fyugos (`/games`):** Full catalogue browser with **GoLoc** toggle (filtering strictly to embedded, playable Fyugos) and live search without category-navigation clutter.
+- **Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code**, a code-breaking logic puzzle playable immediately as **izuzu**.
+- **Fyugo Detail (`/games/[slug]`):** Overview presentation showing artwork, metadata, availability, and either a live **Go Fyugo** launch link (`1s2d`) or an honest **Coming Soon** state (showcase entries).
+- **About (`/about`):** Platform overview, terminology glossary, and V0/V0.1-to-Future roadmap.
 
-## 3. Canonical Product Terminology
+### Current Catalogue
 
-| Term           | Meaning                                              | Current V0 Presence                                   |
-| -------------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| **FYUni**      | Digital gaming platform                              | Implemented (public web foundation)                   |
-| **Fyugo**      | Individual game or interactive experience            | Implemented as 6 showcase entries (`coming-soon`)     |
-| **Fyudee**     | A player                                             | Referenced in V0 copy; player accounts planned for V2 |
-| **Fyudev**     | A game creator/developer                             | Documented as future ecosystem role                   |
-| **Fyuno Dev**  | Future standalone downloadable developer application | Documented as future capability (distinct from FYUni) |
-| **Fyuniloc**   | Existing local development/runtime prototype         | Referenced in documentation only; kept separate       |
-| **FYUniverse** | Broader gaming ecosystem                             | Referenced subtly to contextualize FYUni              |
+| Code     | Fyugo                      | Type      | Execution Mode | Status       |
+| -------- | -------------------------- | --------- | -------------- | ------------ |
+| `FYU-07` | **1s2d — Decode the Code** | Logic     | Embedded       | **Playable** |
+| `FYU-01` | Number Nexus               | Puzzle    | Showcase       | Coming Soon  |
+| `FYU-02` | Memory Matrix              | Memory    | Showcase       | Coming Soon  |
+| `FYU-03` | Word Forge                 | Wordplay  | Showcase       | Coming Soon  |
+| `FYU-04` | Quantum Match              | Strategy  | Showcase       | Coming Soon  |
+| `FYU-05` | Pixel Quest                | Adventure | Showcase       | Coming Soon  |
+| `FYU-06` | Brain Circuit              | Logic     | Showcase       | Coming Soon  |
 
-## 4. V0 Public Experience
+## 4. izuzu Guest Experience
 
-In V0, FYUni delivers the public platform foundation without premature gameplay engines, authentication, or database infrastructure:
+- Visitors enter playable Fyugos directly using **Go as izuzu** (`No login need, just go and have fun`) with zero sign-up forms, emails, passwords, or personal data collection.
+- Entering a Fyugo establishes a lightweight browser-session record (`sessionStorage`) with an anonymous generated `sessionId` and display name `izuzu`.
+- Inside `1s2d`, a compact `👻 izuzu` badge identifies the active session.
 
-- **Homepage (`/`):** Hero introducing the platform (_"Enter the World of Games."_), curated **Featured Fyugos**, interactive **Explore Games** catalogue with category filtering, and **About FYUni** including its FYUniverse relationship.
-- **Explore Games (`/games`):** Full catalogue browser with URL-validated `?category=` filtering and dedicated category cards (`#categories`).
-- **Fyugo Detail (`/games/[slug]`):** Reusable detail presentation showing cover artwork, description, overview, visual direction, availability status (**Coming Soon**), basic game metadata, and a non-playable V0 notice.
-- **About (`/about`):** Platform overview, FYUniverse ecosystem context, canonical terminology glossary, and transparent V0-to-Future roadmap.
+## 5. First Embedded Playable Fyugo: 1s2d — Decode the Code
 
-### Initial V0 Showcase Catalogue
+**1s2d** is an embedded logic and number code-breaking challenge:
 
-| Code     | Fyugo         | Category  | Status                 |
-| -------- | ------------- | --------- | ---------------------- |
-| `FYU-01` | Number Nexus  | Puzzle    | Coming Soon (Showcase) |
-| `FYU-02` | Memory Matrix | Memory    | Coming Soon (Showcase) |
-| `FYU-03` | Word Forge    | Word Game | Coming Soon (Showcase) |
-| `FYU-04` | Quantum Match | Strategy  | Coming Soon (Showcase) |
-| `FYU-05` | Pixel Quest   | Adventure | Coming Soon (Showcase) |
-| `FYU-06` | Brain Circuit | Logic     | Coming Soon (Showcase) |
+- **Difficulty Modes:**
+  - **Easy (Level 1):** 4 unique digits (`0–9`, leading zero allowed)
+  - **Medium (Level 2):** 5 unique digits (`0–9`, leading zero allowed)
+  - **Hard (Level 3):** 6 unique digits (`0–9`, leading zero allowed)
+  - **Expert (Level 4):** 7 unique digits (`0–9`, leading zero allowed)
+  - **God Mode:** 4 unique uppercase English letters (`A–Z`, lowercase normalized automatically)
+- **Feedback System:** Every valid guess returns distinct **Spot-on (`S`)** (right character, right position) and **Displaced (`D`)** (right character, wrong position) badges without double-counting.
+- **Decoding Trail:** Preserves every valid attempt chronologically with responsive layout and clear round controls (confirmation required before discarding an active round).
 
-All six games are explicitly presented as **Coming Soon** showcase entries with zero fabricated playability.
-
-## 5. Future Direction & Boundaries
+## 6. Boundaries & Future Direction
 
 - **Fyuniloc** remains a separate local development/runtime prototype and is not merged into FYUni.
-- **Fyuno Dev** will remain a dedicated creator application rather than inflating the public player web platform.
-- Offline gaming collaborations, physical events, and partner initiatives belong to the broader **FYUniverse** horizon and are intentionally excluded from V0 until concrete initiatives exist.
+- **Fyuno Dev** will remain a dedicated creator application rather than inflating the public player platform.
+- Authenticated **Fyudee** accounts, persisted scores, and leaderboards remain scheduled for **V2**.

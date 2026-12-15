@@ -1,46 +1,47 @@
 # FYUni — Product Roadmap
 
-This roadmap tracks FYUni's progressive evolution while maintaining a strict boundary between **Implemented** V0 functionality and **Planned** future capabilities.
+This roadmap tracks FYUni's progressive evolution while maintaining a strict boundary between **Implemented** capabilities and **Planned** future milestones.
 
 ---
 
-## V0 — Public Platform Foundation (**Implemented**)
+## V0 / V0.1 — Platform Foundation & First Playable Fyugo (**Implemented**)
 
-Establish the public-facing FYUni website, brand expression, discovery UX, and extensible application structure.
+Establish the public-facing FYUni website, discovery UX, **GoLoc** filtering, **izuzu** guest sessions, and the first embedded playable Fyugo (**1s2d — Decode the Code**).
 
-### Implemented in V0
+### Implemented in V0 / V0.1
 
 - **Brand & Visual System:** Local YVS Visual Language v1.0 tokens (`#4B0084` Indigo-Violet, `#FFFF11` Yellow, neutral light/dark surfaces), `Inter` and `JetBrains Mono` typography, and FOUC-free light/dark theme switching.
-- **Navigation & Shell:** Responsive sticky header, mobile drawer (`@base-ui/react/dialog`), clearly disabled V2 player indicator (`Fyudee · V2`), and YVS-attributed footer without invented external contacts.
-- **Homepage (`/`):** Hero with _"Enter the World of Games."_ and launch catalogue preview, Featured Fyugos showcase, interactive Explore Games section, and About FYUni + FYUniverse context.
-- **Explore Games (`/games`):** Full catalogue grid, client category + featured filtering, URL query-parameter filtering (`?category=`) validated via Zod, accessible empty state with reset, and category overview cards.
-- **Game Detail Route (`/games/[slug]`):** Static-generated detail pages with bespoke cover artwork, metadata, explicit _"Showcase Entry — Not Yet Playable in V0"_ notice, disabled launch button, and related Fyugos.
-- **About Route (`/about`):** Terminology glossary and roadmap status view.
-- **SEO & Reliability Foundations:** Per-route metadata, Open Graph tags, `sitemap.xml`, `robots.txt`, and custom `404` handling.
+- **Navigation & Shell:** Streamlined header (`Home`, `Explore Fyugos`, `About`, live `👻 izuzu` badge), responsive mobile drawer (`@base-ui/react/dialog`) with **Go as izuzu** entry, and YVS-attributed footer (with Categories navigation and category browsing row removed).
+- **Homepage (`/`):** Hero (`"Enter the World of Fyugos."`), **izuzu** guest entry card (`"No login need, just go and have fun"`), Featured Fyugos, **Explore Fyugos** with **GoLoc** filtering and search, and About FYUni.
+- **GoLoc Discovery:** Authoritative `isGoLocEligible` rule filtering exclusively for Fyugos that are both `status: "playable"` and `executionMode: "embedded"`, automatically surfacing **1s2d — Decode the Code**.
+- **izuzu Guest Identity:** Ephemeral browser-session (`sessionStorage`) guest sessions using a generated anonymous session ID and `👻 izuzu` indicator, with zero authentication forms or backend storage.
+- **First Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code** featuring 4–7 digit difficulty levels, 4-letter **God Mode**, Web Crypto code generation, `S` (**Spot-on**) / `D` (**Displaced**) scoring, interactive keypad + keyboard validation, active-round reset/difficulty confirmation, and chronological decoding trail.
+- **Fyugo Detail Route (`/games/[slug]`):** Static-generated detail pages with bespoke cover artwork, metadata, live **Go Fyugo** link for playable entries or honest **Coming Soon** state for showcase entries, and related Fyugos.
+- **SEO & Reliability Foundations:** Per-route metadata, Open Graph tags, `sitemap.xml` (including `/fyugos/1s2d`), `robots.txt`, and custom `404` handling.
 
 ---
 
-## V1 — Playable Fyugos (**Planned**)
+## V1 — Expanded Playable Fyugos (**Planned**)
 
-Introduce playable browser games hosted directly inside FYUni rather than redirecting players to standalone applications.
+Transition additional showcase Fyugos into playable in-platform experiences inside FYUni.
 
 ### Planned Requirements
 
-- Multiple playable Fyugos inside FYUni.
-- Shared in-platform game execution environment interpreting structured game definitions where appropriate.
-- Consistent game-launching chrome, loading state, error boundary, and clean exit flow.
-- Extended game metadata contract (runtime manifest, controls, difficulty/rules metadata) without rewriting discovery UI.
+- Multiple playable Fyugos hosted directly inside FYUni.
+- Shared in-platform execution environment interpreting structured Fyugo definitions where appropriate.
+- Consistent launcher chrome, loading state, error boundary, and clean exit flow.
+- Extended Fyugo metadata contracts without rewriting discovery UI.
 
 ---
 
-## V2 — Player Identity and Progress (**Planned**)
+## V2 — Fyudee Identity and Progress (**Planned**)
 
 Integrate **Yet Vast Auth** and persistent player state using approved YVS backend architecture.
 
 ### Planned Requirements
 
-- Fyudee registration and authentication via central Yet Vast Auth.
-- Player profiles and persisted game history.
+- **Fyudee** registration and authentication via central Yet Vast Auth.
+- Player profiles and persisted play history.
 - Verified server-side score persistence and player statistics.
 - Leaderboards and achievement foundations.
 
@@ -55,4 +56,4 @@ Connect the creator workflow so independent **Fyudevs** can build and publish ne
 - Fyudev identity and creator profiles.
 - **Fyuno Dev** as a separate downloadable developer application (distinct from both FYUni and the **Fyuniloc** local prototype).
 - Local AI / API key workflows via **YAI Studio** integration inside Fyuno Dev.
-- Game creation, validation, and publishing pipelines targeting FYUni.
+- Fyugo creation, validation, and publishing pipelines targeting FYUni.

@@ -31,7 +31,7 @@ export function AboutSection() {
                 href="/about"
                 className={cn(buttonVariants({ variant: "outline", size: "md" }))}
               >
-                <span>Read Roadmap &amp; Ecosystem Guide</span>
+                <span>Read Platform &amp; Roadmap Guide</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -42,11 +42,11 @@ export function AboutSection() {
               <div className="flex items-center gap-2">
                 <Compass className="h-4 w-4 text-primary" aria-hidden="true" />
                 <h3 className="text-base font-semibold tracking-tight text-foreground">
-                  {PLATFORM_COPY.about.ecosystemHeading}
+                  {PLATFORM_COPY.about.golocHeading}
                 </h3>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                {PLATFORM_COPY.about.ecosystemSummary}
+                {PLATFORM_COPY.about.golocSummary}
               </p>
             </div>
 

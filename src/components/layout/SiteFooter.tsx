@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FyuniMark } from "@/components/brand/FyuniMark";
+import { getFyugoDisplayName, getFyugoHref } from "@/data/fyugos";
 import { PLATFORM_COPY } from "@/data/platform";
 import type { Fyugo } from "@/types/fyugo";
 
@@ -23,9 +24,7 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               {PLATFORM_COPY.footer.description}
             </p>
-            <p className="font-mono text-xs text-muted-foreground">
-              Yet Vast Solutions · FYUniverse
-            </p>
+            <p className="font-mono text-xs text-muted-foreground">Yet Vast Solutions · FYUni</p>
           </div>
 
           <div>
@@ -46,15 +45,15 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
                   href="/games"
                   className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  Explore Games
+                  Explore Fyugos
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/games#categories"
+                  href="/fyugos/1s2d"
                   className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  Categories
+                  1s2d — Decode the Code
                 </Link>
               </li>
               <li>
@@ -70,16 +69,16 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
 
           <div>
             <h2 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-              Showcase Fyugos
+              Fyugos
             </h2>
             <ul className="mt-3 space-y-2 text-sm">
               {fyugos.map((fyugo) => (
                 <li key={fyugo.slug}>
                   <Link
-                    href={`/games/${fyugo.slug}`}
+                    href={getFyugoHref(fyugo)}
                     className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    {fyugo.name}
+                    {getFyugoDisplayName(fyugo)}
                   </Link>
                 </li>
               ))}
@@ -88,20 +87,20 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
 
           <div>
             <h2 className="text-xs font-semibold tracking-wider text-foreground uppercase">
-              Ecosystem &amp; Status
+              Platform Status
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               {PLATFORM_COPY.footer.statusNote}
             </p>
             <p className="mt-3 font-mono text-xs text-muted-foreground">
-              V0 Showcase · V1 Runtime Planned
+              GoLoc Active · 1s2d Playable
             </p>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} Yet Vast Solutions. All rights reserved.</p>
-          <p>FYUni is the digital gaming platform within the FYUniverse ecosystem.</p>
+          <p>FYUni is a digital Fyugo platform by Yet Vast Solutions.</p>
         </div>
       </div>
     </footer>

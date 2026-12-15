@@ -26,14 +26,14 @@ export function FeaturedFyugosSection({ fyugos }: FeaturedFyugosSectionProps) {
               Featured Fyugos
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Preview upcoming signature titles crafted for the unified FYUni gaming experience.
+              Enter playable GoLoc titles directly or preview upcoming signature Fyugos on FYUni.
             </p>
           </div>
           <Link
             href="/games"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <span>Browse full catalogue</span>
+            <span>Explore all Fyugos</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

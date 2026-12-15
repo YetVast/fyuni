@@ -12,6 +12,31 @@ import {
 
 const RAW_FYUGOS: unknown[] = [
   {
+    id: "fyugo-1s2d",
+    slug: "1s2d",
+    code: "FYU-07",
+    name: "1s2d",
+    subtitle: "Decode the Code",
+    tagline: "Crack the hidden code using Spot-on and Displaced feedback.",
+    description:
+      "A precision number and logic code-breaking puzzle with 4–7 digit modes and God Mode.",
+    overview:
+      "1s2d — Decode the Code challenges you to deduce a secret sequence with zero repeated characters. Read Spot-on (S) and Displaced (D) clues across your decoding trail, progress from 4-digit Easy up to 7-digit Expert, or test yourself in 4-letter God Mode.",
+    category: "Logic",
+    categorySlug: "logic",
+    artwork: "/images/fyugos/1s2d.jpg",
+    artworkAlt:
+      "Sleek obsidian code-breaking console with glowing indigo-violet cipher grid and luminous yellow code slots",
+    visualDirection: "Code-breaking console with high-contrast glyph slots and S/D clue markers",
+    status: "playable",
+    executionMode: "embedded",
+    playableRoute: "/fyugos/1s2d",
+    featured: true,
+    playerMode: "izuzu · Guest Play",
+    sessionStyle: "Code-Breaking Rounds · Embedded",
+    runtimeTarget: "FYUni Embedded Runtime (GoLoc)",
+  },
+  {
     id: "fyugo-number-nexus",
     slug: "number-nexus",
     code: "FYU-01",
@@ -19,7 +44,7 @@ const RAW_FYUGOS: unknown[] = [
     tagline: "Precision numerical deduction in an interconnected grid.",
     description: "Challenge your numerical reasoning through an engaging number puzzle.",
     overview:
-      "Number Nexus invites Fyudees to trace arithmetic relationships, balance numerical sequences, and unlock structured grid pathways inside a calm, high-contrast puzzle space.",
+      "Number Nexus invites players to trace arithmetic relationships, balance numerical sequences, and unlock structured grid pathways inside a calm, high-contrast puzzle space.",
     category: "Puzzle",
     categorySlug: "puzzle",
     artwork: "/images/fyugos/number-nexus.jpg",
@@ -27,6 +52,7 @@ const RAW_FYUGOS: unknown[] = [
       "Futuristic geometric grid with luminous indigo-violet and yellow numerical puzzle nodes in dark architectural space",
     visualDirection: "Futuristic numerical puzzle artwork",
     status: "coming-soon",
+    executionMode: "showcase",
     featured: true,
     playerMode: "Single Player",
     sessionStyle: "Focused Rounds · Browser",
@@ -48,6 +74,7 @@ const RAW_FYUGOS: unknown[] = [
       "Isometric dark matrix board illuminated with glowing colourful indigo, yellow, cyan, and emerald tiles",
     visualDirection: "Colourful glowing tiles",
     status: "coming-soon",
+    executionMode: "showcase",
     featured: true,
     playerMode: "Single Player",
     sessionStyle: "Quick Recall · Browser",
@@ -61,14 +88,15 @@ const RAW_FYUGOS: unknown[] = [
     tagline: "Shape precision vocabulary from shifting letter clusters.",
     description: "Explore vocabulary and solve word-based challenges.",
     overview:
-      "Word Forge blends structured lexicon puzzles with tactile letter construction, encouraging Fyudees to spot roots, chains, and clever combinations under clean rules.",
-    category: "Word Game",
-    categorySlug: "word-game",
+      "Word Forge blends structured lexicon puzzles with tactile letter construction, encouraging players to spot roots, chains, and clever combinations under clean rules.",
+    category: "Wordplay",
+    categorySlug: "wordplay",
     artwork: "/images/fyugos/word-forge.jpg",
     artworkAlt:
       "Floating dark metallic alphabet letter tiles suspended above an indigo-violet grid with warm yellow highlights",
     visualDirection: "Floating alphabet tiles",
     status: "coming-soon",
+    executionMode: "showcase",
     featured: false,
     playerMode: "Single Player",
     sessionStyle: "Daily & Freeplay · Browser",
@@ -90,7 +118,8 @@ const RAW_FYUGOS: unknown[] = [
       "Interlocking abstract geometric crystal prisms and orbital alignment planes in indigo-violet and luminous yellow",
     visualDirection: "Abstract geometric artwork",
     status: "coming-soon",
-    featured: true,
+    executionMode: "showcase",
+    featured: false,
     playerMode: "Single Player",
     sessionStyle: "Tactical Sessions · Browser",
     runtimeTarget: "FYUni Shared Runtime (Planned V1)",
@@ -103,7 +132,7 @@ const RAW_FYUGOS: unknown[] = [
     tagline: "Traverse a handcrafted pixel world built for exploration.",
     description: "Explore a pixel-inspired world through interactive adventures.",
     overview:
-      "Pixel Quest brings narrative discovery and retro environmental storytelling to FYUni, guiding Fyudees across beacon-lit citadels, stone ruins, and interactive encounters.",
+      "Pixel Quest brings narrative discovery and retro environmental storytelling to FYUni, guiding players across beacon-lit citadels, stone ruins, and interactive encounters.",
     category: "Adventure",
     categorySlug: "adventure",
     artwork: "/images/fyugos/pixel-quest.jpg",
@@ -111,6 +140,7 @@ const RAW_FYUGOS: unknown[] = [
       "Retro pixel-art twilight citadel landscape with stone archways, winding paths, and glowing yellow beacon lanterns",
     visualDirection: "Retro pixel-art environment",
     status: "coming-soon",
+    executionMode: "showcase",
     featured: false,
     playerMode: "Single Player",
     sessionStyle: "Story Chapters · Browser",
@@ -132,6 +162,7 @@ const RAW_FYUGOS: unknown[] = [
       "Matte dark electronic circuit board with luminous yellow signal traces and indigo-violet geometric logic nodes",
     visualDirection: "Electronic circuits and connected nodes",
     status: "coming-soon",
+    executionMode: "showcase",
     featured: false,
     playerMode: "Single Player",
     sessionStyle: "Progressive Levels · Browser",
@@ -153,8 +184,8 @@ const CATEGORY_DESCRIPTIONS: Record<
     name: "Memory",
     description: "Pattern recall and visual sequence trials that sharpen focus.",
   },
-  "word-game": {
-    name: "Word Game",
+  wordplay: {
+    name: "Wordplay",
     description: "Vocabulary, letter construction, and language-based problem solving.",
   },
   strategy: {
@@ -167,7 +198,7 @@ const CATEGORY_DESCRIPTIONS: Record<
   },
   logic: {
     name: "Logic",
-    description: "Component routing, deduction systems, and spatial circuit challenges.",
+    description: "Component routing, code deduction, and systematic reasoning challenges.",
   },
 };
 
@@ -181,7 +212,42 @@ const VALIDATED_FYUGOS: readonly Fyugo[] = Object.freeze(FyugoCatalogueSchema.pa
 const CategoryFilterInputSchema = z.union([z.literal("all"), FyugoCategorySlugSchema]);
 
 /**
- * Returns the complete validated V0 Fyugo showcase catalogue.
+ * Authoritative selector determining whether a Fyugo belongs to GoLoc.
+ * A Fyugo is GoLoc-eligible only when it is both playable and embedded within FYUni.
+ */
+export function isGoLocEligible(fyugo: Pick<Fyugo, "status" | "executionMode">): boolean {
+  return fyugo.status === "playable" && fyugo.executionMode === "embedded";
+}
+
+/**
+ * Returns all embedded, playable Fyugos eligible for GoLoc discovery.
+ */
+export function getGoLocFyugos(fyugos: readonly Fyugo[] = VALIDATED_FYUGOS): Fyugo[] {
+  return fyugos.filter(isGoLocEligible);
+}
+
+/**
+ * Resolves the authoritative primary destination for a Fyugo card or CTA.
+ * Embedded playable Fyugos navigate to their playable route; showcase entries open their detail page.
+ */
+export function getFyugoHref(
+  fyugo: Pick<Fyugo, "slug" | "status" | "executionMode" | "playableRoute">,
+): string {
+  if (isGoLocEligible(fyugo) && fyugo.playableRoute) {
+    return fyugo.playableRoute;
+  }
+  return `/games/${fyugo.slug}`;
+}
+
+/**
+ * Formats the display title of a Fyugo, including its subtitle when defined.
+ */
+export function getFyugoDisplayName(fyugo: Pick<Fyugo, "name" | "subtitle">): string {
+  return fyugo.subtitle ? `${fyugo.name} — ${fyugo.subtitle}` : fyugo.name;
+}
+
+/**
+ * Returns the complete validated FYUni Fyugo catalogue.
  */
 export function getAllFyugos(): readonly Fyugo[] {
   return VALIDATED_FYUGOS;
@@ -206,7 +272,7 @@ export function getFyugoBySlug(slug: string): Fyugo | undefined {
 }
 
 /**
- * Returns every supported V0 category along with its current Fyugo count.
+ * Returns category metadata retained for internal organization and future discovery.
  */
 export function getFyugoCategories(): readonly FyugoCategoryMeta[] {
   const entries = (

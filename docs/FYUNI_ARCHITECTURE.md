@@ -2,110 +2,133 @@
 
 ## 1. Architectural Approach
 
-FYUni V0 is built as a focused **Next.js App Router** application using **React 19**, **TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)**, **Tailwind CSS v4**, **`@base-ui/react`**, **`lucide-react`**, and **`zod`**, targeting **Vercel** deployment.
+FYUni V0.1 is built as a focused **Next.js App Router** application using **React 19**, **TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)**, **Tailwind CSS v4**, **`@base-ui/react`**, **`lucide-react`**, and **`zod`**, targeting **Vercel** deployment.
 
-Key engineering principles followed in V0:
+Key engineering principles followed in V0.1:
 
-- **Simplicity before infrastructure:** Zero database, authentication, CMS, or speculative runtime engine in V0.
-- **Server Components by default:** Pages and presentation components render on the server; `"use client"` is isolated to interactive leaf components (`FyugoExplorer`, `ThemeToggle`, `MobileNav`, `Button`).
-- **One source of truth:** Catalogue data and validation live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`.
-- **No runtime dependency on `yvs-guidelines`:** YVS Visual Language v1.0 tokens and component patterns are implemented locally.
+- **Simplicity before infrastructure:** Zero database, authentication backend, CMS, or premature multi-game runtime engine.
+- **Server Components by default:** Discovery pages and static sections render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `OneS2dConsole`, `ThemeToggle`, `MobileNav`, `Button`).
+- **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`.
+- **Clean separation of game logic and UI:** `1s2d` rules, Web Crypto code generation, validation, S/D scoring, and round state transitions live purely under `src/lib/fyugos/1s2d/` independently of React components.
 
 ---
 
 ## 2. Route Structure (`src/app/`)
 
-| Route           | File                            | Rendering                                 | Purpose                                                                               |
-| --------------- | ------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
-| `/`             | `src/app/page.tsx`              | Server Component (Static)                 | Public homepage: Hero, Featured Fyugos, Explore Games, About FYUni                    |
-| `/games`        | `src/app/games/page.tsx`        | Server Component (Dynamic query param)    | Dedicated game discovery with Zod-validated `?category=` filter & `#categories` index |
-| `/games/[slug]` | `src/app/games/[slug]/page.tsx` | Server Component (`generateStaticParams`) | Reusable Fyugo detail experience with per-game metadata and `notFound()` handling     |
-| `/about`        | `src/app/about/page.tsx`        | Server Component (Static)                 | Product identity, FYUniverse distinction, terminology, and roadmap                    |
-| `/robots.txt`   | `src/app/robots.ts`             | Metadata Route                            | Crawler instructions                                                                  |
-| `/sitemap.xml`  | `src/app/sitemap.ts`            | Metadata Route                            | Sitemap listing static and Fyugo detail routes                                        |
-| `404`           | `src/app/not-found.tsx`         | Server Component                          | Graceful fallback for invalid routes or unknown Fyugo slugs                           |
+| Route           | File                            | Rendering                                 | Purpose                                                                       |
+| --------------- | ------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| `/`             | `src/app/page.tsx`              | Server Component (Static)                 | Homepage: Hero + `izuzu` entry, Featured Fyugos, Explore Fyugos, About FYUni  |
+| `/games`        | `src/app/games/page.tsx`        | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search                     |
+| `/games/[slug]` | `src/app/games/[slug]/page.tsx` | Server Component (`generateStaticParams`) | Fyugo detail view: **Go Fyugo** launch link (`1s2d`) or **Coming Soon** state |
+| `/fyugos`       | `src/app/fyugos/page.tsx`       | Server Component (Redirect)               | Redirects cleanly to `/games`                                                 |
+| `/fyugos/1s2d`  | `src/app/fyugos/1s2d/page.tsx`  | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                            |
+| `/about`        | `src/app/about/page.tsx`        | Server Component (Static)                 | Product overview, terminology glossary, and V0.1-to-Future roadmap            |
+| `/robots.txt`   | `src/app/robots.ts`             | Metadata Route                            | Crawler instructions                                                          |
+| `/sitemap.xml`  | `src/app/sitemap.ts`            | Metadata Route                            | Sitemap listing static, GoLoc playable, and detail routes                     |
+| `404`           | `src/app/not-found.tsx`         | Server Component                          | Graceful fallback for invalid routes or unknown slugs                         |
 
 ---
 
-## 3. Component Architecture (`src/components/`)
+## 3. Component & Module Architecture
 
 ```text
-src/components/
-├── brand/
-│   └── FyuniMark.tsx            # Geometric SVG emblem using YVS Indigo & Yellow tokens
-├── ui/                          # Local shadcn/ui-pattern primitives built on @base-ui/react
-│   ├── button-variants.ts
-│   ├── button.tsx
-│   ├── badge.tsx
-│   ├── card.tsx
-│   └── separator.tsx
-├── layout/
-│   ├── SiteHeader.tsx           # Sticky top bar, primary nav, ThemeToggle, disabled V2 player indicator
-│   ├── MobileNav.tsx            # Accessible Base UI Dialog drawer for mobile viewports
-│   ├── ThemeToggle.tsx          # FOUC-free light/dark switcher using useSyncExternalStore
-│   └── SiteFooter.tsx           # Brand summary, navigation, catalogue links, YVS copyright
-├── games/
-│   ├── FyugoStatusBadge.tsx     # Canonical status badge ("Coming Soon" / "Playable")
-│   ├── FyugoCard.tsx            # Standardized showcase card with Next/Image artwork & CTA
-│   └── FyugoExplorer.tsx        # Client category + featured filter bar, empty state & grid
-└── sections/
-    ├── HeroSection.tsx          # Hero headline, CTAs, and launch catalogue overview panel
-    ├── FeaturedFyugosSection.tsx# Curated 3-card featured showcase band
-    ├── ExploreGamesSection.tsx  # Homepage discovery section wrapping FyugoExplorer
-    └── AboutSection.tsx         # About FYUni, FYUniverse relationship, and core glossary
+src/
+├── components/
+│   ├── brand/FyuniMark.tsx              # Geometric SVG emblem using YVS Indigo & Yellow tokens
+│   ├── fyugos/1s2d/                     # 1s2d presentation components
+│   │   ├── OneS2dConsole.tsx            # Round container, secret-slot mask, confirmation & header
+│   │   ├── DifficultySelector.tsx       # 4–7 digit levels + God Mode selector
+│   │   ├── CodeKeypad.tsx               # Adaptive 0–9 / A–Z keypad preventing duplicate selection
+│   │   └── DecodingTrail.tsx            # Chronological responsive attempt log with S & D badges
+│   ├── games/                           # Catalogue presentation & discovery
+│   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
+│   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
+│   │   └── FyugoExplorer.tsx            # GoLoc toggle + search filter bar & empty state
+│   ├── guest/                           # izuzu browser-session guest components
+│   │   ├── useIzuzuSession.ts           # Mount-safe React hook for session-only guest state
+│   │   ├── IzuzuEntryCard.tsx           # "Go as izuzu" banner & instant entry CTA
+│   │   └── IzuzuBadge.tsx               # Compact "👻 izuzu" session badge
+│   ├── layout/                          # SiteHeader, MobileNav, ThemeToggle, SiteFooter
+│   ├── sections/                        # HeroSection, FeaturedFyugosSection, ExploreFyugosSection, AboutSection
+│   └── ui/                              # Base UI + CVA primitives (Button, Badge, Card, Separator)
+├── data/
+│   ├── fyugos.ts                        # Catalogue data & authoritative GoLoc/href helpers
+│   └── platform.ts                      # Platform copy, terminology, and roadmap definitions
+├── lib/
+│   ├── fyugos/1s2d/                     # Pure gameplay engine
+│   │   ├── types.ts                     # Difficulty, clue, validation, and snapshot types
+│   │   ├── config.ts                    # Easy..Expert (4–7 digits) & God Mode (4 A–Z) configs
+│   │   ├── engine.ts                    # Fisher-Yates secret generation, validation & S/D scoring
+│   │   └── game-state.ts                # Pure reducer, confirmation guards & sanitized snapshots
+│   ├── guest-session.ts                 # Zod-validated sessionStorage izuzu session helper
+│   ├── site.ts                          # Safe metadataBase origin resolution
+│   └── utils.ts                         # Tailwind class merging helper
+└── types/
+    └── fyugo.ts                         # Zod schemas including executionMode & GoLoc refinements
 ```
 
 ---
 
-## 4. Data Model & Validation
+## 4. GoLoc Eligibility & Data Model
 
 ### `src/types/fyugo.ts`
 
-Defines Zod schemas (`FyugoSchema`, `FyugoCategorySchema`, `FyugoCategorySlugSchema`, `FyugoStatusSchema`, `FyugoCategoryMetaSchema`) and inferred TypeScript types (`z.infer`).
+Extends `FyugoSchema` with:
 
-Core `Fyugo` fields:
-
-- `id`, `slug`, `code` (`FYU-01`..`FYU-06`)
-- `name`, `tagline`, `description`, `overview`
-- `category`, `categorySlug`
-- `artwork`, `artworkAlt`, `visualDirection`
+- `subtitle?: string` (used by `1s2d` for `"Decode the Code"`)
+- `executionMode`: `"embedded" | "external" | "showcase"`
 - `status`: `"playable" | "coming-soon"`
-- `featured`: `boolean`
-- `playerMode`, `sessionStyle`, `runtimeTarget`
+- `playableRoute?: string` (enforced via `.superRefine` so embedded playable entries require a valid `playableRoute` and non-playable entries cannot specify one)
 
-### `src/data/fyugos.ts`
+### Authoritative GoLoc Helpers (`src/data/fyugos.ts`)
 
-- Validates `RAW_FYUGOS` at module load with `FyugoCatalogueSchema.parse(...)` and freezes the array.
-- Exposes pure read helpers: `getAllFyugos`, `getFeaturedFyugos`, `getFyugoBySlug`, `getFyugoCategories`, `filterFyugosByCategory`, `getFyugoStatusLabel`, and `getRelatedFyugos`.
-- Validates untrusted URL `?category=` query inputs and dynamic `[slug]` params via Zod/regex before lookup, falling back safely (`"all"` or `undefined` -> `notFound()`).
+- `isGoLocEligible(fyugo)`: returns `true` **if and only if** `fyugo.status === "playable" && fyugo.executionMode === "embedded"`.
+- `getGoLocFyugos(fyugos)`: filters catalogue entries through `isGoLocEligible`.
+- `getFyugoHref(fyugo)`: routes GoLoc-eligible Fyugos to `fyugo.playableRoute` (`/fyugos/1s2d`) and showcase entries to `/games/${fyugo.slug}`.
 
----
-
-## 5. Styling & Visual Language
-
-`src/app/globals.css` defines the local YVS Visual Language v1.0 tokens:
-
-- **Light mode:** `#FFFFFF` background, `#17121C` foreground, `#4B0084` primary, `#FFFF11` accent, `#DDD6E2` border.
-- **Dark mode (`.dark`):** `#09060D` background, `#F8F5FA` foreground, `#FFFF11` primary (`#160020` foreground), `#3A2450` border, `#4B0084` brand-border.
-- **Typography:** `Inter` (`--font-inter`) for interface text and `JetBrains Mono` (`--font-jetbrains-mono`) for technical identifiers/metadata via `next/font/google`.
-- **Accessibility & Motion:** Skip-to-main-content link, visible `outline-ring` focus rings, semantic landmarks, `min-h-11` mobile tap targets, and global `@media (prefers-reduced-motion: reduce)` support.
-- **Theme Initialization:** Inline pre-paint script in `src/app/layout.tsx` reads `localStorage("yvs-theme")` / `prefers-color-scheme` to prevent theme flash on load.
+No component duplicates GoLoc eligibility logic or hardcodes separate GoLoc cards.
 
 ---
 
-## 6. Security & Reliability Boundaries
+## 5. Guest Session Approach (`src/lib/guest-session.ts`)
 
-- **No Secrets / No Client Leakage:** Zero private environment variables exist in V0 (`NEXT_PUBLIC_SITE_URL` is optional public origin metadata only).
-- **No Unsafe HTML Injection:** Inline theme initialization uses a static constant string with zero user input; all rendered text uses standard React JSX escaping.
-- **Boundary Input Validation:** Both `/games?category=` and `/games/[slug]` validate inputs explicitly before filtering or rendering.
-- **Read-Only Guarantee:** Navigation and read routes do not mutate state or persist anything beyond the user's explicit light/dark theme toggle preference.
+- **Session-Only Scope:** Uses `window.sessionStorage` under `fyuni.izuzu.session` (distinct from persistent saved accounts) with a strict Zod schema (`displayName: "izuzu"`, `persistenceScope: "session-only"`).
+- **Generated Anonymous Identifier:** Uses `crypto.randomUUID()` (or `crypto.getRandomValues` fallback) to avoid hardcoded shared IDs while collecting zero personal data.
+- **Hydration Safety:** `useIzuzuSession` reads/establishes session state inside `useEffect` after mount so SSR HTML stays deterministic.
 
 ---
 
-## 7. Future Extension Points
+## 6. 1s2d Gameplay Architecture (`src/lib/fyugos/1s2d/`)
 
-The V0 structure cleanly prepares for later versions without introducing premature runtime abstractions:
+### Code Generation (`generateSecretCode`)
 
-1. **V1 Shared Runtime:** Attach an optional runtime definition or launcher route (`/play/[slug]` or embedded player shell inside `/games/[slug]`) keyed by `slug` and enabled only when `status === "playable"`.
-2. **V2 Player Identity & Data:** Integrate Yet Vast Auth session handling at the route/server boundary and back player profiles, scores, and leaderboards with server-verified persistence.
-3. **Architecture Decision Records:** Significant decisions are logged in [`docs/decisions/`](decisions/).
+Uses rejection-sampled `crypto.getRandomValues` (`secureRandomInt`) with a partial Fisher-Yates shuffle over the active charset (`"0123456789"` for Easy–Expert; `"ABCDEFGHIJKLMNOPQRSTUVWXYZ"` for God Mode), guaranteeing:
+
+- Unique characters with zero duplicates.
+- Exact difficulty length (`4`–`7` digits, or `4` letters in God Mode).
+- Equal probability for leading zero (`"0..."`) in numeric modes.
+
+### Input Validation (`validateGuess`)
+
+- Trims whitespace and converts lowercase God Mode input to uppercase (`normalizeGuessInput`).
+- Rejects empty input, invalid characters (e.g., letters in numeric modes or digits in God Mode), excess length, repeated characters, and incomplete length—never leaking the secret code in validation output.
+
+### Spot-on / Displaced Scoring (`scoreGuess`)
+
+1. Counts exact index matches (`guess[i] === secret[i]`) as `spotOn` (`S`).
+2. Tracks unmatched secret characters in a frequency map and checks unmatched guess characters against it for `displaced` (`D`).
+3. Guarantees `S + D <= length` with zero double-counting.
+4. `isWinningClue` triggers victory strictly when `spotOn === codeLength && displaced === 0`.
+
+### Secret Code Encapsulation & Round Guards
+
+- `OneS2dConsole` initializes round state client-side on mount (preventing SSR secret generation) and projects state through `getPublicRoundSnapshot`, which sets `revealedSecret` to `null` until `status === "won"`.
+- Changing difficulty or requesting a restart while `status === "playing" && attempts.length > 0` creates a `pendingConfirmation` guard (`role="alertdialog"`) rather than silently discarding the active secret code.
+
+---
+
+## 7. Current Limitations
+
+- **Client-Side Casual Scope:** Because V0.1 intentionally omits server persistence and authentication, `1s2d` secret generation and round state execute entirely client-side as a casual puzzle rather than a tamper-proof competitive leaderboard system.
+- **Ephemeral Progress:** Guest sessions (`sessionStorage`) and round decoding trails are cleared when the browser tab/session ends.
+- **Unplayable Showcase Entries:** The six original showcase Fyugos remain `coming-soon` until V1 shared runtime work begins.

@@ -22,15 +22,15 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: resolveSiteBaseUrl(),
   title: {
-    default: "FYUni — Digital Gaming Platform",
+    default: "FYUni — Digital Fyugo Platform",
     template: "%s — FYUni",
   },
   description:
-    "Enter the World of Games. Discover games, challenge your mind and explore new digital experiences on FYUni, part of the FYUniverse ecosystem by Yet Vast Solutions.",
+    "Enter the World of Fyugos. Discover curated Fyugos, filter embedded experiences with GoLoc, and play 1s2d as izuzu on FYUni by Yet Vast Solutions.",
   openGraph: {
-    title: "FYUni — Digital Gaming Platform",
+    title: "FYUni — Digital Fyugo Platform",
     description:
-      "Discover Fyugos across puzzle, memory, word, strategy, adventure, and logic experiences on FYUni.",
+      "Discover Fyugos and launch embedded playable experiences inside FYUni by Yet Vast Solutions.",
     siteName: "FYUni",
     type: "website",
     url: "/",
