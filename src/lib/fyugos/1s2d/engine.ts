@@ -180,3 +180,13 @@ export function scoreGuess(secretCode: string, guess: string): DecodeClue {
 export function isWinningClue(clue: DecodeClue, codeLength: number): boolean {
   return clue.spotOn === codeLength && clue.displaced === 0;
 }
+
+/**
+ * Formats an elapsed duration in whole seconds as MM:SS.
+ */
+export function formatElapsedTime(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}

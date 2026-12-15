@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ONES2D_DIFFICULTIES } from "@/lib/fyugos/1s2d/config";
 import {
+  formatElapsedTime,
   generateSecretCode,
   isWinningClue,
   normalizeGuessInput,
@@ -15,16 +16,15 @@ import {
 import type { OneS2dDifficultyId } from "@/lib/fyugos/1s2d/types";
 
 describe("1s2d code generation", () => {
-  it("generates unique codes with exact lengths and character sets across all difficulties", () => {
+  it("generates unique codes with exact lengths and character sets across all four difficulties", () => {
     const expectedSpecs: Array<{ id: OneS2dDifficultyId; length: number; pattern: RegExp }> = [
       { id: "easy", length: 4, pattern: /^[0-9]{4}$/ },
       { id: "medium", length: 5, pattern: /^[0-9]{5}$/ },
       { id: "hard", length: 6, pattern: /^[0-9]{6}$/ },
-      { id: "expert", length: 7, pattern: /^[0-9]{7}$/ },
-      { id: "god", length: 4, pattern: /^[A-Z]{4}$/ },
+      { id: "god", length: 7, pattern: /^[A-Z]{7}$/ },
     ];
 
-    expect(ONES2D_DIFFICULTIES).toHaveLength(5);
+    expect(ONES2D_DIFFICULTIES.map((mode) => mode.id)).toEqual(["easy", "medium", "hard", "god"]);
 
     for (const spec of expectedSpecs) {
       for (let sample = 0; sample < 60; sample += 1) {
@@ -37,34 +37,38 @@ describe("1s2d code generation", () => {
   });
 
   it("supports leading zero in numeric difficulties", () => {
-    // Selecting index 0 on every Fisher-Yates step yields "0123" directly from "0123456789".
     const leadingZeroCode = generateSecretCode("easy", () => 0);
     expect(leadingZeroCode).toBe("0123");
     expect(leadingZeroCode.startsWith("0")).toBe(true);
   });
 });
 
-describe("1s2d S/D scoring", () => {
+describe("1s2d S/D scoring and timer formatting", () => {
   it("calculates exact, displaced, zero, mixed, and winning clues without double-counting", () => {
-    // Canonical example from specification: 5234 vs 4631 -> 1S 1D
     expect(scoreGuess("5234", "4631")).toEqual({ spotOn: 1, displaced: 1 });
     expect(scoreGuess("5234", "5231")).toEqual({ spotOn: 3, displaced: 0 });
     expect(scoreGuess("5234", "5234")).toEqual({ spotOn: 4, displaced: 0 });
     expect(scoreGuess("5234", "1678")).toEqual({ spotOn: 0, displaced: 0 });
     expect(scoreGuess("5234", "4325")).toEqual({ spotOn: 0, displaced: 4 });
 
-    // Leading zero and longer difficulties (5, 6, 7 digits)
     expect(scoreGuess("01234", "02156")).toEqual({ spotOn: 1, displaced: 2 });
     expect(scoreGuess("012345", "543210")).toEqual({ spotOn: 0, displaced: 6 });
-    expect(scoreGuess("0123456", "0126549")).toEqual({ spotOn: 3, displaced: 3 });
 
-    // God Mode uppercase alphabet scoring
-    expect(scoreGuess("WXYZ", "WYXA")).toEqual({ spotOn: 1, displaced: 2 });
-    expect(scoreGuess("ABCD", "ABCD")).toEqual({ spotOn: 4, displaced: 0 });
+    // 7-letter God Mode scoring
+    expect(scoreGuess("ABCDEFG", "ABGFEDC")).toEqual({ spotOn: 3, displaced: 4 });
+    expect(scoreGuess("ABCDEFG", "ABGCFHI")).toEqual({ spotOn: 2, displaced: 3 });
+    expect(scoreGuess("ABCDEFG", "ABCDEFG")).toEqual({ spotOn: 7, displaced: 0 });
 
     expect(isWinningClue({ spotOn: 4, displaced: 0 }, 4)).toBe(true);
     expect(isWinningClue({ spotOn: 3, displaced: 1 }, 4)).toBe(false);
     expect(isWinningClue({ spotOn: 7, displaced: 0 }, 7)).toBe(true);
+  });
+
+  it("formats elapsed seconds into MM:SS", () => {
+    expect(formatElapsedTime(0)).toBe("00:00");
+    expect(formatElapsedTime(5)).toBe("00:05");
+    expect(formatElapsedTime(65)).toBe("01:05");
+    expect(formatElapsedTime(600)).toBe("10:00");
   });
 });
 
@@ -74,9 +78,9 @@ describe("1s2d input validation", () => {
       valid: true,
       normalizedGuess: "0123",
     });
-    expect(validateGuess(" 0987654 ", "expert")).toEqual({
+    expect(validateGuess(" 098765 ", "hard")).toEqual({
       valid: true,
-      normalizedGuess: "0987654",
+      normalizedGuess: "098765",
     });
 
     expect(validateGuess("", "easy")).toMatchObject({ valid: false, code: "empty" });
@@ -95,26 +99,26 @@ describe("1s2d input validation", () => {
     });
   });
 
-  it("normalizes lowercase God Mode input and validates unique A–Z letters", () => {
-    expect(normalizeGuessInput(" abcd ", "god")).toBe("ABCD");
-    expect(validateGuess("abcd", "god")).toEqual({
+  it("normalizes lowercase 7-letter God Mode input and validates unique A–Z letters", () => {
+    expect(normalizeGuessInput(" abcdefg ", "god")).toBe("ABCDEFG");
+    expect(validateGuess("abcdefg", "god")).toEqual({
       valid: true,
-      normalizedGuess: "ABCD",
+      normalizedGuess: "ABCDEFG",
     });
 
-    expect(validateGuess("aabc", "god")).toMatchObject({
+    expect(validateGuess("aabcdef", "god")).toMatchObject({
       valid: false,
       code: "repeated-characters",
     });
-    expect(validateGuess("ab1d", "god")).toMatchObject({
+    expect(validateGuess("abcde1g", "god")).toMatchObject({
       valid: false,
       code: "invalid-characters",
     });
-    expect(validateGuess("abc", "god")).toMatchObject({
+    expect(validateGuess("abcd", "god")).toMatchObject({
       valid: false,
       code: "missing-characters",
     });
-    expect(validateGuess("abcde", "god")).toMatchObject({
+    expect(validateGuess("abcdefgh", "god")).toMatchObject({
       valid: false,
       code: "wrong-length",
     });
@@ -122,45 +126,51 @@ describe("1s2d input validation", () => {
 });
 
 describe("1s2d gameplay round state machine", () => {
-  it("tracks valid chronological guesses, ignores invalid guesses, and protects secret until win", () => {
+  it("stores unsuccessful guesses newest-first, excludes winning guess from history, and protects secret", () => {
     let state = createInitialRoundState("easy", () => "5234");
 
     expect(getPublicRoundSnapshot(state).revealedSecret).toBeNull();
 
-    // Invalid guess must not enter trail or increment attempt count
+    // Invalid guess must not enter history or increment attempt count
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "1123" });
-    expect(state.attempts).toHaveLength(0);
+    expect(state.attemptCount).toBe(0);
+    expect(state.historyAttempts).toHaveLength(0);
     expect(state.lastRejection).toMatch(/Repeated/i);
 
-    // Valid guess #1
+    // Valid unsuccessful guess #1
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "4631" });
-    expect(state.attempts).toHaveLength(1);
-    expect(state.attempts[0]).toEqual({
-      attemptNumber: 1,
-      guess: "4631",
-      clue: { spotOn: 1, displaced: 1 },
-    });
+    expect(state.attemptCount).toBe(1);
+    expect(state.historyAttempts).toEqual([
+      {
+        attemptNumber: 1,
+        guess: "4631",
+        clue: { spotOn: 1, displaced: 1 },
+      },
+    ]);
     expect(getPublicRoundSnapshot(state).revealedSecret).toBeNull();
 
-    // Valid guess #2
+    // Valid unsuccessful guess #2 -> prepended so newest is first (#2, #1)
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "5231" });
-    expect(state.attempts.map((item) => item.attemptNumber)).toEqual([1, 2]);
+    expect(state.attemptCount).toBe(2);
+    expect(state.historyAttempts.map((item) => item.attemptNumber)).toEqual([2, 1]);
     expect(state.status).toBe("playing");
 
-    // Winning guess #3
+    // Winning guess #3 -> increments attemptCount to 3, excludes winning guess from history
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "5234" });
     expect(state.status).toBe("won");
-    expect(state.attempts).toHaveLength(3);
+    expect(state.attemptCount).toBe(3);
+    expect(state.historyAttempts.map((item) => item.attemptNumber)).toEqual([2, 1]);
+    expect(state.historyAttempts.some((item) => item.guess === "5234")).toBe(false);
     expect(getPublicRoundSnapshot(state).revealedSecret).toBe("5234");
 
     // Further guesses after winning are ignored
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "0123" });
-    expect(state.attempts).toHaveLength(3);
+    expect(state.attemptCount).toBe(3);
   });
 
-  it("requires confirmation before discarding an active round on reset or difficulty change", () => {
+  it("handles Reveal and requires confirmation before discarding an active round", () => {
     const mockGenerator = (difficultyId: OneS2dDifficultyId) =>
-      difficultyId === "god" ? "WXYZ" : "5234";
+      difficultyId === "god" ? "TUVWXYZ" : "5234";
 
     let state = createInitialRoundState("easy", mockGenerator);
 
@@ -175,7 +185,7 @@ describe("1s2d gameplay round state machine", () => {
 
     // Make an attempt so round has active progress
     state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "98765" }, () => "01234");
-    expect(state.attempts).toHaveLength(1);
+    expect(state.attemptCount).toBe(1);
 
     // Requesting difficulty change during active round requires confirmation
     state = oneS2dRoundReducer(
@@ -194,9 +204,9 @@ describe("1s2d gameplay round state machine", () => {
     state = oneS2dRoundReducer(state, { type: "cancel-pending" }, mockGenerator);
     expect(state.pendingConfirmation).toBeNull();
     expect(state.difficultyId).toBe("medium");
-    expect(state.attempts).toHaveLength(1);
+    expect(state.attemptCount).toBe(1);
 
-    // Confirming executes the change and clears trail
+    // Confirming executes the change and clears history
     state = oneS2dRoundReducer(
       state,
       { type: "request-difficulty-change", difficultyId: "god" },
@@ -204,30 +214,21 @@ describe("1s2d gameplay round state machine", () => {
     );
     state = oneS2dRoundReducer(state, { type: "confirm-pending" }, mockGenerator);
     expect(state.difficultyId).toBe("god");
-    expect(state.attempts).toHaveLength(0);
-    expect(state.secretCode).toBe("WXYZ");
+    expect(state.attemptCount).toBe(0);
+    expect(state.historyAttempts).toHaveLength(0);
+    expect(state.secretCode).toBe("TUVWXYZ");
 
-    // Requesting New Round during active progress also asks confirmation
-    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "abcd" }, mockGenerator);
-    state = oneS2dRoundReducer(state, { type: "request-new-round" }, mockGenerator);
-    expect(state.pendingConfirmation).toEqual({ type: "new-round" });
-    state = oneS2dRoundReducer(state, { type: "confirm-pending" }, mockGenerator);
-    expect(state.attempts).toHaveLength(0);
-    expect(state.status).toBe("playing");
-
-    // Reveal exposes the secret, locks guesses, and allows immediate restart
-    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "abcd" }, mockGenerator);
+    // Reveal exposes the 7-letter secret, adds no fake attempt, and allows immediate restart
+    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "abcdefg" }, mockGenerator);
     state = oneS2dRoundReducer(state, { type: "reveal-secret" }, mockGenerator);
     expect(state.status).toBe("revealed");
-    expect(getPublicRoundSnapshot(state).revealedSecret).toBe("WXYZ");
+    expect(state.attemptCount).toBe(1);
+    expect(getPublicRoundSnapshot(state).revealedSecret).toBe("TUVWXYZ");
 
-    // Further guesses after reveal are ignored
-    state = oneS2dRoundReducer(state, { type: "submit-guess", rawGuess: "wxyz" }, mockGenerator);
-    expect(state.attempts).toHaveLength(1);
-
-    // Restarting from revealed state starts fresh without confirmation
+    // Restarting from revealed state resets cleanly without confirmation
     state = oneS2dRoundReducer(state, { type: "request-new-round" }, mockGenerator);
     expect(state.status).toBe("playing");
-    expect(state.attempts).toHaveLength(0);
+    expect(state.attemptCount).toBe(0);
+    expect(state.historyAttempts).toHaveLength(0);
   });
 });

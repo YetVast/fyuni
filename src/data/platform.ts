@@ -15,14 +15,13 @@ export interface RoadmapPhase {
 export const PLATFORM_COPY = {
   brandName: "FYUni",
   parentOrg: "Yet Vast Solutions",
+  ecosystemName: "FYUniverse",
   hero: {
-    eyebrow: "Digital Fyugo Platform",
-    platformTag: "By Yet Vast Solutions",
-    headline: "Enter the World of Fyugos.",
+    headline: "Welcome to FYUniverse",
     description:
-      "Discover curated Fyugos, challenge your mind, and launch playable interactive experiences directly inside FYUni.",
+      "Discover interactive experiences, challenge your mind, and explore the evolving world of FYUniverse through FYUni.",
     primaryCta: "Explore Fyugos",
-    secondaryCta: "Discover FYUni",
+    secondaryCta: "About FYUni",
   },
   guestEntry: {
     cta: "Go as izuzu",
@@ -32,16 +31,16 @@ export const PLATFORM_COPY = {
   about: {
     heading: "About FYUni",
     summary:
-      "FYUni is a digital platform built by Yet Vast Solutions to bring Fyugos—playable and upcoming interactive experiences—together in one cohesive destination.",
+      "FYUni is the digital platform within the broader FYUniverse gaming ecosystem by Yet Vast Solutions, bringing interactive experiences (Fyugos) together in one cohesive destination.",
     platformArchitectureNote:
       "Playable Fyugos launch and run directly inside FYUni without forcing visitors across unrelated standalone websites or requiring an account before playing.",
-    golocHeading: "GoLoc & Instant Guest Play",
+    golocHeading: "FYUniverse, GoLoc & Instant Guest Play",
     golocSummary:
-      "GoLoc highlights every embedded, playable Fyugo inside FYUni, starting with 1s2d — Decode the Code. Anyone can jump straight in as an izuzu guest session with zero sign-up barriers while upcoming showcase Fyugos prepare for future release.",
+      "While FYUniverse spans the broader gaming ecosystem, FYUni serves as its digital platform. GoLoc highlights embedded, playable Fyugos inside FYUni—starting with 1s2d — Decode the Code—where anyone can play immediately as an izuzu guest.",
   },
   footer: {
     description:
-      "The unified digital platform for discovering and entering Fyugos, built by Yet Vast Solutions.",
+      "The unified digital platform within FYUniverse for discovering and entering Fyugos, built by Yet Vast Solutions.",
     statusNote:
       "V0.1 Platform Release — 1s2d is playable inside GoLoc for izuzu guest sessions alongside six upcoming showcase Fyugos.",
   },
@@ -49,10 +48,16 @@ export const PLATFORM_COPY = {
 
 export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
   {
+    term: "FYUniverse",
+    role: "Gaming Ecosystem",
+    description:
+      "The broader gaming ecosystem created under Yet Vast Solutions spanning interactive worlds, digital experiences, and communities.",
+  },
+  {
     term: "FYUni",
     role: "Digital Fyugo Platform",
     description:
-      "The unified online destination where visitors discover, browse, and enter playable Fyugos directly inside the platform.",
+      "The unified online destination within FYUniverse where visitors discover, browse, and enter playable Fyugos directly in the browser.",
   },
   {
     term: "Fyugo",
@@ -90,12 +95,6 @@ export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
     description:
       "Independent creators and developers who will build and publish new Fyugos into FYUni.",
   },
-  {
-    term: "Fyuno Dev & Fyuniloc",
-    role: "Creator & Local Tools",
-    description:
-      "Fyuniloc is the separate local runtime prototype; Fyuno Dev is the planned creator application kept distinct from FYUni.",
-  },
 ] as const;
 
 export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
@@ -104,12 +103,12 @@ export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
     title: "Platform Foundation & First Playable Fyugo",
     status: "implemented",
     summary:
-      "Public FYUni discovery platform, GoLoc embedded filtering, izuzu guest entry, and the first playable Fyugo: 1s2d — Decode the Code.",
+      "Minimal FYUniverse welcome, /fyugos discovery with GoLoc, izuzu guest entry, and the first playable Fyugo: 1s2d — Decode the Code.",
     items: [
-      "Homepage, Explore Fyugos catalogue, Fyugo detail overviews, and About routes",
+      "Welcome to FYUniverse homepage, /fyugos catalogue, /fyugos/[slug] overviews, and About routes",
       "GoLoc discovery filter derived strictly from playable and embedded implementation status",
       "Lightweight izuzu browser-session guest access with zero login barriers",
-      "1s2d — Decode the Code embedded with 4–7 digit levels, 4-letter God Mode, and S/D decoding trail",
+      "1s2d — Decode the Code with Easy/Medium/Hard (4–6 digits), 7-letter God Mode, live timer, and newest-first history",
     ],
   },
   {

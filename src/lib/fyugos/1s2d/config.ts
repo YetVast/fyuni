@@ -12,7 +12,7 @@ export const ONES2D_DIFFICULTIES: readonly OneS2dDifficultyConfig[] = [
     length: 4,
     characterKind: "digits",
     charset: NUMERIC_CHARSET,
-    description: "4 digits (0–9)",
+    description: "4 unique digits (0–9)",
     isGodMode: false,
   },
   {
@@ -23,7 +23,7 @@ export const ONES2D_DIFFICULTIES: readonly OneS2dDifficultyConfig[] = [
     length: 5,
     characterKind: "digits",
     charset: NUMERIC_CHARSET,
-    description: "5 digits (0–9)",
+    description: "5 unique digits (0–9)",
     isGodMode: false,
   },
   {
@@ -34,29 +34,18 @@ export const ONES2D_DIFFICULTIES: readonly OneS2dDifficultyConfig[] = [
     length: 6,
     characterKind: "digits",
     charset: NUMERIC_CHARSET,
-    description: "6 digits (0–9)",
-    isGodMode: false,
-  },
-  {
-    id: "expert",
-    levelLabel: "Level 4",
-    name: "Expert",
-    optionLabel: "Expert — 7 digits",
-    length: 7,
-    characterKind: "digits",
-    charset: NUMERIC_CHARSET,
-    description: "7 digits (0–9)",
+    description: "6 unique digits (0–9)",
     isGodMode: false,
   },
   {
     id: "god",
     levelLabel: "God Mode",
     name: "God Mode",
-    optionLabel: "God Mode — 4 unique alphabetic characters",
-    length: 4,
+    optionLabel: "God Mode — 7 letters",
+    length: 7,
     characterKind: "alphabets",
     charset: ALPHABET_CHARSET,
-    description: "4 alphabets (A–Z)",
+    description: "7 unique letters (A–Z)",
     isGodMode: true,
   },
 ] as const;
@@ -65,8 +54,7 @@ const DIFFICULTY_BY_ID: Record<OneS2dDifficultyId, OneS2dDifficultyConfig> = {
   easy: ONES2D_DIFFICULTIES[0]!,
   medium: ONES2D_DIFFICULTIES[1]!,
   hard: ONES2D_DIFFICULTIES[2]!,
-  expert: ONES2D_DIFFICULTIES[3]!,
-  god: ONES2D_DIFFICULTIES[4]!,
+  god: ONES2D_DIFFICULTIES[3]!,
 };
 
 /**

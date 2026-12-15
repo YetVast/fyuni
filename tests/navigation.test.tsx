@@ -8,7 +8,7 @@ import { getAllFyugos } from "@/data/fyugos";
 
 describe("FYUni navigation, theming, footer, and about page", () => {
   it("renders streamlined navigation without Categories and shows izuzu guest indicator", () => {
-    const { container } = render(<SiteHeader />);
+    render(<SiteHeader />);
 
     expect(screen.getByRole("link", { name: /FYUni/i })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
@@ -16,7 +16,6 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
 
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/FYUniverse/i);
     expect(screen.getByText("izuzu")).toBeInTheDocument();
   });
 
@@ -33,8 +32,8 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     expect(screen.getByRole("button", { name: /Switch to light theme/i })).toBeInTheDocument();
   });
 
-  it("renders footer links using GoLoc playable route for 1s2d and excludes Categories & FYUniverse", () => {
-    const { container } = render(<SiteFooter fyugos={getAllFyugos()} />);
+  it("renders footer links using GoLoc playable route for 1s2d and excludes Categories", () => {
+    render(<SiteFooter fyugos={getAllFyugos()} />);
 
     expect(screen.getByText(/Yet Vast Solutions\. All rights reserved\./i)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "1s2d — Decode the Code" })[0]).toHaveAttribute(
@@ -47,23 +46,22 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     );
     expect(screen.getByRole("link", { name: "About FYUni" })).toHaveAttribute("href", "/about");
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/FYUniverse/i);
     expect(screen.queryByRole("link", { name: /@/i })).not.toBeInTheDocument();
   });
 
-  it("renders About page terminology and V0/V0.1 vs planned roadmap without FYUniverse", () => {
-    const { container } = render(<AboutPage />);
+  it("renders About page terminology including FYUniverse and V0/V0.1 vs planned roadmap", () => {
+    render(<AboutPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "About FYUni" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Platform Terminology" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Platform Roadmap" })).toBeInTheDocument();
+    expect(screen.getByText("FYUniverse")).toBeInTheDocument();
     expect(screen.getByText("GoLoc")).toBeInTheDocument();
     expect(screen.getByText("izuzu")).toBeInTheDocument();
     expect(screen.getByText("Go Fyugo")).toBeInTheDocument();
     expect(screen.getByText("Implemented")).toBeInTheDocument();
     expect(screen.getAllByText("Planned")).toHaveLength(3);
-    expect(container.textContent).not.toMatch(/FYUniverse/i);
   });
 });

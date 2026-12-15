@@ -26,11 +26,11 @@ export const metadata: Metadata = {
     template: "%s — FYUni",
   },
   description:
-    "Enter the World of Fyugos. Discover curated Fyugos, filter embedded experiences with GoLoc, and play 1s2d as izuzu on FYUni by Yet Vast Solutions.",
+    "Discover interactive experiences, challenge your mind, and explore the evolving world of FYUniverse through FYUni by Yet Vast Solutions.",
   openGraph: {
     title: "FYUni — Digital Fyugo Platform",
     description:
-      "Discover Fyugos and launch embedded playable experiences inside FYUni by Yet Vast Solutions.",
+      "Discover interactive experiences and explore the evolving world of FYUniverse through FYUni.",
     siteName: "FYUni",
     type: "website",
     url: "/",

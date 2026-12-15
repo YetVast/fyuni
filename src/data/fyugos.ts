@@ -19,9 +19,9 @@ const RAW_FYUGOS: unknown[] = [
     subtitle: "Decode the Code",
     tagline: "Crack the hidden code using Spot-on and Displaced feedback.",
     description:
-      "A precision number and logic code-breaking puzzle with 4–7 digit modes and God Mode.",
+      "A precision number and logic code-breaking puzzle with 4–6 digit modes and 7-letter God Mode.",
     overview:
-      "1s2d — Decode the Code challenges you to deduce a secret sequence with zero repeated characters. Read Spot-on (S) and Displaced (D) clues across your decoding trail, progress from 4-digit Easy up to 7-digit Expert, or test yourself in 4-letter God Mode.",
+      "1s2d — Decode the Code challenges you to deduce a secret sequence with zero repeated characters. Read Spot-on (S) and Displaced (D) clues across your attempts history, progress from 4-digit Easy up to 6-digit Hard, or test yourself in 7-letter God Mode.",
     category: "Logic",
     categorySlug: "logic",
     artwork: "/images/fyugos/1s2d.jpg",

@@ -16,7 +16,8 @@ import type {
 export interface OneS2dRoundState {
   difficultyId: OneS2dDifficultyId;
   secretCode: string;
-  attempts: readonly DecodingAttempt[];
+  attemptCount: number;
+  historyAttempts: readonly DecodingAttempt[];
   status: OneS2dRoundStatus;
   pendingConfirmation: OneS2dPendingConfirmation | null;
   lastRejection: string | null;
@@ -42,7 +43,8 @@ export function createInitialRoundState(
   return {
     difficultyId,
     secretCode: codeGenerator(difficultyId),
-    attempts: [],
+    attemptCount: 0,
+    historyAttempts: [],
     status: "playing",
     pendingConfirmation: null,
     lastRejection: null,
@@ -56,8 +58,8 @@ export function createInitialRoundState(
 export function getPublicRoundSnapshot(state: OneS2dRoundState): OneS2dPublicSnapshot {
   return {
     difficulty: getDifficultyConfig(state.difficultyId),
-    attempts: state.attempts,
-    attemptCount: state.attempts.length,
+    attempts: state.historyAttempts,
+    attemptCount: state.attemptCount,
     status: state.status,
     revealedSecret: state.status === "won" || state.status === "revealed" ? state.secretCode : null,
     pendingConfirmation: state.pendingConfirmation,
@@ -66,11 +68,12 @@ export function getPublicRoundSnapshot(state: OneS2dRoundState): OneS2dPublicSna
 }
 
 function hasActiveProgress(state: OneS2dRoundState): boolean {
-  return state.status === "playing" && state.attempts.length > 0;
+  return state.status === "playing" && state.attemptCount > 0;
 }
 
 /**
  * Pure state transition handler for 1s2d gameplay rounds.
+ * Unsuccessful valid guesses are stored newest-first; the winning guess is excluded from history.
  */
 export function oneS2dRoundReducer(
   state: OneS2dRoundState,
@@ -93,17 +96,30 @@ export function oneS2dRoundReducer(
 
       const config = getDifficultyConfig(state.difficultyId);
       const clue = scoreGuess(state.secretCode, validation.normalizedGuess);
+      const nextAttemptNumber = state.attemptCount + 1;
+      const won = isWinningClue(clue, config.length);
+
+      if (won) {
+        return {
+          ...state,
+          attemptCount: nextAttemptNumber,
+          status: "won",
+          pendingConfirmation: null,
+          lastRejection: null,
+        };
+      }
+
       const nextAttempt: DecodingAttempt = {
-        attemptNumber: state.attempts.length + 1,
+        attemptNumber: nextAttemptNumber,
         guess: validation.normalizedGuess,
         clue,
       };
-      const won = isWinningClue(clue, config.length);
 
       return {
         ...state,
-        attempts: [...state.attempts, nextAttempt],
-        status: won ? "won" : "playing",
+        attemptCount: nextAttemptNumber,
+        historyAttempts: [nextAttempt, ...state.historyAttempts],
+        status: "playing",
         pendingConfirmation: null,
         lastRejection: null,
       };

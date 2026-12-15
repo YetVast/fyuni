@@ -100,7 +100,7 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} Yet Vast Solutions. All rights reserved.</p>
-          <p>FYUni is a digital Fyugo platform by Yet Vast Solutions.</p>
+          <p>FYUni is the digital platform of FYUniverse by Yet Vast Solutions.</p>
         </div>
       </div>
     </footer>

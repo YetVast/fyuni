@@ -7,7 +7,7 @@ FYUni V0.1 is built as a focused **Next.js App Router** application using **Reac
 Key engineering principles followed in V0.1:
 
 - **Simplicity before infrastructure:** Zero database, authentication backend, CMS, or premature multi-game runtime engine.
-- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `OneS2dConsole`, `DecodingTrail`, `ThemeToggle`, `MobileNav`, `Button`).
+- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `ThemeToggle`, `MobileNav`, `Button`).
 - **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`.
 - **Clean separation of game logic and UI:** `1s2d` rules, Web Crypto code generation, validation, S/D scoring, and round state transitions live purely under `src/lib/fyugos/1s2d/` independently of React components.
 
@@ -17,7 +17,7 @@ Key engineering principles followed in V0.1:
 
 | Route            | File                             | Rendering                                 | Purpose                                                            |
 | ---------------- | -------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
-| `/`              | `src/app/page.tsx`               | Server Component (Static)                 | Minimal homepage displaying `"Enter the World of Fyugos"`          |
+| `/`              | `src/app/page.tsx`               | Server Component (Static)                 | Homepage: `Welcome to FYUniverse`, description, 2 navigation CTAs  |
 | `/fyugos`        | `src/app/fyugos/page.tsx`        | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search          |
 | `/fyugos/1s2d`   | `src/app/fyugos/1s2d/page.tsx`   | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                 |
 | `/fyugos/[slug]` | `src/app/fyugos/[slug]/page.tsx` | Server Component (`generateStaticParams`) | Fyugo detail view for showcase entries (or redirect for playable)  |
@@ -36,9 +36,11 @@ Key engineering principles followed in V0.1:
 src/
 ├── components/
 │   ├── brand/FyuniMark.tsx              # Geometric SVG emblem using YVS Indigo & Yellow tokens
-│   ├── fyugos/1s2d/                     # Focused 1s2d interface components
-│   │   ├── OneS2dConsole.tsx            # State A (Instructions+Go) & State B (5-row console + boxes)
-│   │   └── DecodingTrail.tsx            # Animated chronological attempts history with S & D badges
+│   ├── fyugos/                          # Reusable Fyugo title layout & embedded Fyugo UIs
+│   │   ├── FyugoTitleRow.tsx            # Centered title/subtitle + far-right Info popover
+│   │   └── 1s2d/
+│   │       ├── OneS2dConsole.tsx        # Controls, elapsed timer, Decode boxes, Success panel
+│   │       └── DecodingTrail.tsx        # Animated newest-first unsuccessful attempts history
 │   ├── games/                           # Catalogue presentation & discovery
 │   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
 │   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
@@ -55,9 +57,9 @@ src/
 ├── lib/
 │   ├── fyugos/1s2d/                     # Pure gameplay engine
 │   │   ├── types.ts                     # Difficulty, clue, validation, and snapshot types
-│   │   ├── config.ts                    # Easy..Expert (4–7 digits) & God Mode (4 A–Z) configs
-│   │   ├── engine.ts                    # Fisher-Yates secret generation, validation & S/D scoring
-│   │   └── game-state.ts                # Pure reducer, reveal/confirm guards & sanitized snapshots
+│   │   ├── config.ts                    # Easy/Medium/Hard (4–6 digits) & God Mode (7 A–Z) configs
+│   │   ├── engine.ts                    # Fisher-Yates secret generation, validation, S/D & timer fmt
+│   │   └── game-state.ts                # Pure reducer, newest-first history & reveal/win guards
 │   ├── guest-session.ts                 # Zod-validated sessionStorage izuzu session helper
 │   ├── site.ts                          # Safe metadataBase origin resolution
 │   └── utils.ts                         # Tailwind class merging helper
@@ -96,23 +98,18 @@ No component duplicates GoLoc eligibility logic or hardcodes separate GoLoc card
 
 ---
 
-## 6. 1s2d Gameplay Architecture (`src/lib/fyugos/1s2d/` & `src/components/fyugos/1s2d/`)
+## 6. 1s2d Gameplay Architecture (`src/lib/fyugos/1s2d/` & `src/components/fyugos/`)
 
-### Two-State Screen Flow (`OneS2dConsole`)
+### Reusable Fyugo Header (`FyugoTitleRow`)
 
-- **State A (Instructions):** Renders the title row (`1s2d`, `Decode the Code`, and `@base-ui/react/popover` Info trigger), essential rule summary, and a prominent **Go** button.
-- **State B (Playable Console):** Renders 5 strictly ordered rows:
-  1. Title row (`1s2d`, `Decode the Code`, Info popover)
-  2. `Mode:` selector (`<select>` for Easy 4 digits through Expert 7 digits + God Mode 4 unique letters)
-  3. Compact secondary controls (**Attempts** scroll trigger, **Reveal**, **Restart**)
-  4. `Decode` centered single-row character input boxes (`flex-nowrap`, responsive widths for 4–7 boxes on mobile) that accept direct keyboard input, normalize God Mode to uppercase, reject invalid/duplicate characters, and auto-submit upon completion
-  5. Chronological **Attempts history** (`DecodingTrail`) with subtle `.animate-attempt-enter` slide-down animation (disabled automatically under `prefers-reduced-motion: reduce`)
+Uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) so the centered `<h1>` title and subtitle remain geometrically centered across the full row width regardless of the far-right `@base-ui/react/popover` Info trigger.
 
-### Secret Code Encapsulation & Round Guards
+### 1s2d Layout & State (`OneS2dConsole` + `game-state.ts`)
 
-- `OneS2dConsole` initializes round state strictly client-side on mount and projects state through `getPublicRoundSnapshot`, which sets `revealedSecret` to `null` until `status === "won"` or `status === "revealed"`.
-- Triggering **Reveal** sets `status: "revealed"`, reveals the secret sequence with a clear `"Round Revealed"` indicator, and locks further input until restarted.
-- Changing difficulty or triggering **Restart** while `status === "playing" && attempts.length > 0` requires explicit confirmation (`role="alertdialog"`) rather than silently discarding active progress.
+- **Row 1:** Direct difficulty `<select>` (`Easy — 4 digits`, `Medium — 5 digits`, `Hard — 6 digits`, `God Mode — 7 letters`), **Reveal**, and **Restart**.
+- **Row 2:** `Time: MM:SS` elapsed timer starting on the first valid attempt (idle on page load and invalid guesses) and stopping immediately on win or reveal.
+- **Row 3:** Centered single-row `Decode` character boxes (`flex-nowrap`, responsive widths fitting up to 7 boxes on mobile) that auto-submit valid completed sequences, or the **Code Decoded!** success panel (**Go Again**) / **Round Revealed** panel when ended.
+- **Row 4:** `DecodingTrail` displaying valid **unsuccessful** attempts **newest first** with `.animate-attempt-enter` (disabled under `prefers-reduced-motion: reduce`), strictly excluding the winning guess from history.
 
 ---
 

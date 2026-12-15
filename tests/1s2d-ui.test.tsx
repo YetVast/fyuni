@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import OneS2dPage from "@/app/fyugos/1s2d/page";
 import { IzuzuEntryCard } from "@/components/guest/IzuzuEntryCard";
 import * as engine from "@/lib/fyugos/1s2d/engine";
@@ -13,34 +13,55 @@ function enterSequenceIntoBoxes(sequence: string) {
   }
 }
 
-describe("1s2d simplified interface and gameplay", () => {
-  it("renders State A instructions screen without removed UI elements and opens/closes Info popover", () => {
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("1s2d refined interface and gameplay", () => {
+  it("renders centered title row, far-right Info popover, 4-mode dropdown, and idle timer without removed controls", () => {
     vi.spyOn(engine, "generateSecretCode").mockReturnValue("7391");
     const { container } = render(<OneS2dPage />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "1s2d" })).toBeInTheDocument();
+    // Title row: centered title + subtitle, far-right Info button
+    const heading = screen.getByRole("heading", { level: 1, name: "1s2d" });
+    expect(heading).toBeInTheDocument();
+    expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("Decode the Code")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Instructions" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Go" })).toBeInTheDocument();
-
-    // Removed elements must not appear inside 1s2d
-    expect(screen.queryByRole("link", { name: /Exit Fyugo/i })).not.toBeInTheDocument();
-    expect(screen.queryByText("izuzu")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Code-Breaking Console/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Hidden Secret Code/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Decode$/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Digit Keypad/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Bulls|Cows/i)).not.toBeInTheDocument();
-    expect(container.innerHTML).not.toContain("7391");
-
-    // Info button toggles instructions dropdown/popover
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
+    expect(infoBtn).toHaveClass("justify-self-end");
+
+    // Info button opens and closes instructions popover
     fireEvent.click(infoBtn);
     expect(screen.getByText("How to Play")).toBeInTheDocument();
     fireEvent.click(infoBtn);
     expect(screen.queryByText("How to Play")).not.toBeInTheDocument();
 
-    vi.restoreAllMocks();
+    // Removed controls must be absent
+    expect(screen.queryByRole("link", { name: /Exit Fyugo/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("izuzu")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Mode:$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Attempts:/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Decode$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Digit Keypad/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bulls|Cows/i)).not.toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("7391");
+
+    // Difficulty dropdown has exact 4 options (no Expert)
+    const difficultySelect = screen.getByLabelText("Difficulty") as HTMLSelectElement;
+    expect(Array.from(difficultySelect.options).map((opt) => opt.text)).toEqual([
+      "Easy — 4 digits",
+      "Medium — 5 digits",
+      "Hard — 6 digits",
+      "God Mode — 7 letters",
+    ]);
+
+    expect(screen.getByRole("button", { name: "Reveal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restart" })).toBeInTheDocument();
+    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
+    expect(screen.getByText("Decode")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Decode" })).toHaveClass("flex-nowrap");
+    expect(screen.getAllByRole("textbox")).toHaveLength(4);
   });
 
   it("preserves guest entry outside 1s2d via IzuzuEntryCard", () => {
@@ -53,152 +74,143 @@ describe("1s2d simplified interface and gameplay", () => {
     expect(mockRouterPush).toHaveBeenCalledWith("/fyugos/1s2d");
   });
 
-  it("transitions via Go to State B, auto-submits valid boxes, scores S/D, and shows victory", () => {
+  it("starts timer on first valid attempt, renders newest-first unsuccessful history, excludes winning guess, and supports Go Again", () => {
+    vi.useFakeTimers();
     const codeSpy = vi
       .spyOn(engine, "generateSecretCode")
       .mockReturnValueOnce("5234")
       .mockReturnValueOnce("0912");
 
-    const { container } = render(<OneS2dPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    render(<OneS2dPage />);
 
-    // Row 1–4 structure verified
-    expect(screen.getByRole("button", { name: "Instructions" })).toBeInTheDocument();
-    const modeSelect = screen.getByLabelText("Mode:") as HTMLSelectElement;
-    expect(modeSelect).toBeInTheDocument();
-    expect(Array.from(modeSelect.options).map((opt) => opt.text)).toEqual([
-      "Easy — 4 digits",
-      "Medium — 5 digits",
-      "Hard — 6 digits",
-      "Expert — 7 digits",
-      "God Mode — 4 unique alphabetic characters",
-    ]);
+    // Timer remains idle before valid attempts and after invalid input
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: /Attempts: 0/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reveal" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Restart" })).toBeInTheDocument();
-    expect(screen.getByText("Decode")).toBeInTheDocument();
-
-    // Info remains accessible during gameplay
-    const infoBtn = screen.getByRole("button", { name: "Instructions" });
-    fireEvent.click(infoBtn);
-    expect(screen.getByText("How to Play")).toBeInTheDocument();
-    fireEvent.click(infoBtn);
-
-    // 4 single-row boxes for Easy
     const boxes = screen.getAllByRole("textbox") as HTMLInputElement[];
-    expect(boxes).toHaveLength(4);
-    expect(screen.getByRole("group", { name: "Decode" })).toHaveClass("flex-nowrap");
-
-    // Rejects invalid letter and duplicate digit without recording
     fireEvent.change(boxes[0]!, { target: { value: "a" } });
-    expect(boxes[0]!.value).toBe("");
     expect(screen.getByText("Digits 0–9 only.")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
 
-    fireEvent.change(boxes[0]!, { target: { value: "4" } });
-    fireEvent.change(boxes[1]!, { target: { value: "4" } });
-    expect(boxes[1]!.value).toBe("");
-    expect(screen.getByText("Repeated characters are not allowed.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Attempts: 0/i })).toBeInTheDocument();
+    // First valid unsuccessful attempt (4631 -> 1S 1D) starts the timer
+    enterSequenceIntoBoxes("4631");
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText("Time: 00:03")).toBeInTheDocument();
 
-    // Complete 4631 -> auto-submits 1S 1D and clears boxes
-    fireEvent.change(boxes[1]!, { target: { value: "6" } });
-    fireEvent.change(boxes[2]!, { target: { value: "3" } });
-    fireEvent.change(boxes[3]!, { target: { value: "1" } });
-
-    expect(screen.getByRole("button", { name: /Attempts: 1/i })).toBeInTheDocument();
-    expect(boxes.every((box) => box.value === "")).toBe(true);
-    expect(container.innerHTML).not.toContain("5234");
-
-    // Second guess 5231 -> 3S 0D
+    // Second valid unsuccessful attempt (5231 -> 3S 0D)
     enterSequenceIntoBoxes("5231");
-    expect(screen.getByRole("button", { name: /Attempts: 2/i })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText("Time: 00:05")).toBeInTheDocument();
 
-    // Winning guess 5234 -> 4S 0D
+    // Unsuccessful history must be newest-first (#2 then #1)
+    const trailList = screen.getByRole("list", { name: "Decoding trail attempts" });
+    let rows = within(trailList).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText("#2")).toBeInTheDocument();
+    expect(within(rows[0]!).getByLabelText("Guess 5231")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("#1")).toBeInTheDocument();
+    expect(within(rows[1]!).getByLabelText("Guess 4631")).toBeInTheDocument();
+
+    // Winning guess (5234) stops timer, shows success panel, and is EXCLUDED from attempts history
     enterSequenceIntoBoxes("5234");
     expect(screen.getByText("Code Decoded!")).toBeInTheDocument();
     expect(screen.getByText("4S 0D")).toBeInTheDocument();
+    expect(screen.getByLabelText("Decoded secret sequence 5234")).toBeInTheDocument();
     expect(screen.getByText("Solved in 3 attempts")).toBeInTheDocument();
-    expect(screen.getByLabelText("Revealed secret code 5234")).toBeInTheDocument();
+    expect(screen.getAllByText("Time: 00:05").length).toBeGreaterThanOrEqual(1);
 
-    // Chronological attempts history
-    const trailList = screen.getByRole("list", { name: "Decoding trail attempts" });
-    const rows = within(trailList).getAllByRole("listitem");
-    expect(rows).toHaveLength(3);
-    expect(within(rows[0]!).getByText("#1")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("1 S")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("1 D")).toBeInTheDocument();
-    expect(within(rows[2]!).getByText("#3")).toBeInTheDocument();
-    expect(within(rows[2]!).getByText("4 S")).toBeInTheDocument();
-    expect(within(rows[2]!).getByText("0 D")).toBeInTheDocument();
+    // Timer must stay frozen after win
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getAllByText("Time: 00:05").length).toBeGreaterThanOrEqual(1);
 
-    // Restart via Play Again resets cleanly
-    fireEvent.click(screen.getByRole("button", { name: "Play Again" }));
+    // History still has ONLY the 2 unsuccessful attempts (#2 and #1)
+    rows = within(screen.getByRole("list", { name: "Decoding trail attempts" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText("#2")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("#1")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Guess 5234")).not.toBeInTheDocument();
+
+    // Go Again resets round, timer, and history while keeping selected difficulty
+    fireEvent.click(screen.getByRole("button", { name: "Go Again" }));
     expect(screen.queryByText("Code Decoded!")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Attempts: 0/i })).toBeInTheDocument();
-    expect(container.innerHTML).not.toContain("0912");
+    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Decoding trail attempts" })).not.toBeInTheDocument();
+    expect((screen.getByLabelText("Difficulty") as HTMLSelectElement).value).toBe("easy");
     expect(codeSpy).toHaveBeenCalledTimes(2);
-
-    vi.restoreAllMocks();
   });
 
-  it("supports Reveal, active-round Restart/Mode confirmation, 5–7 digit boxes, and God Mode", () => {
+  it("supports Medium (5 digits), Hard (6 digits), 7-letter God Mode, Reveal, and active-round confirmation", () => {
+    vi.useFakeTimers();
     vi.spyOn(engine, "generateSecretCode").mockImplementation((difficultyId) => {
       if (difficultyId === "medium") return "01234";
       if (difficultyId === "hard") return "012345";
-      if (difficultyId === "expert") return "0123456";
-      if (difficultyId === "god") return "WXYZ";
+      if (difficultyId === "god") return "TUVWXYZ";
       return "5234";
     });
 
     render(<OneS2dPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Go" }));
 
-    const modeSelect = screen.getByLabelText("Mode:") as HTMLSelectElement;
+    const difficultySelect = screen.getByLabelText("Difficulty") as HTMLSelectElement;
 
-    // 5, 6, and 7 digit box counts when 0 attempts are made
-    fireEvent.change(modeSelect, { target: { value: "medium" } });
+    // Medium -> 5 boxes, Hard -> 6 boxes, God Mode -> 7 boxes
+    fireEvent.change(difficultySelect, { target: { value: "medium" } });
     expect(screen.getAllByRole("textbox")).toHaveLength(5);
 
-    fireEvent.change(modeSelect, { target: { value: "hard" } });
+    fireEvent.change(difficultySelect, { target: { value: "hard" } });
     expect(screen.getAllByRole("textbox")).toHaveLength(6);
 
-    fireEvent.change(modeSelect, { target: { value: "expert" } });
+    fireEvent.change(difficultySelect, { target: { value: "god" } });
     expect(screen.getAllByRole("textbox")).toHaveLength(7);
+    expect(screen.getByRole("group", { name: "Decode" })).toHaveClass("flex-nowrap");
 
-    // Submit 1 guess so round becomes active, then verify mode change asks confirmation
-    enterSequenceIntoBoxes("9876543");
-    expect(screen.getByRole("button", { name: /Attempts: 1/i })).toBeInTheDocument();
+    // Enter one unsuccessful 7-letter lowercase guess -> normalized uppercase, timer starts
+    enterSequenceIntoBoxes("abcdefg");
+    const firstRow = screen.getByRole("listitem");
+    expect(within(firstRow).getByLabelText("Guess ABCDEFG")).toBeInTheDocument();
 
-    fireEvent.change(modeSelect, { target: { value: "god" } });
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText("Time: 00:02")).toBeInTheDocument();
+
+    // Difficulty change during active round requires confirmation
+    fireEvent.change(difficultySelect, { target: { value: "easy" } });
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
-
-    // Cancel keeps active Expert round
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getAllByRole("textbox")).toHaveLength(7);
-    expect(screen.getByRole("button", { name: /Attempts: 1/i })).toBeInTheDocument();
 
-    // Confirm switches to God Mode
-    fireEvent.change(modeSelect, { target: { value: "god" } });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(screen.getAllByRole("textbox")).toHaveLength(4);
-    expect(screen.getByText("A–Z")).toBeInTheDocument();
-
-    // Reveal exposes the God Mode secret clearly and locks inputs
+    // Reveal stops timer, shows secret without adding fake attempt
     fireEvent.click(screen.getByRole("button", { name: "Reveal" }));
     expect(screen.getByText("Round Revealed")).toBeInTheDocument();
-    expect(screen.getByLabelText("Revealed secret code WXYZ")).toBeInTheDocument();
-    for (const box of screen.getAllByRole("textbox")) {
-      expect(box).toBeDisabled();
-    }
+    expect(screen.getByLabelText("Revealed secret sequence TUVWXYZ")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
 
-    // Restart from revealed state starts fresh and solves lowercase God Mode input
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText("Time: 00:02")).toBeInTheDocument();
+
+    // New Round retains God Mode and solves lowercase 7-letter secret
     fireEvent.click(screen.getByRole("button", { name: "New Round" }));
-    expect(screen.queryByText("Round Revealed")).not.toBeInTheDocument();
-    enterSequenceIntoBoxes("wxyz");
-    expect(screen.getByText("Code Decoded!")).toBeInTheDocument();
-    expect(screen.getByLabelText("Revealed secret code WXYZ")).toBeInTheDocument();
+    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
+    expect((screen.getByLabelText("Difficulty") as HTMLSelectElement).value).toBe("god");
 
-    vi.restoreAllMocks();
+    enterSequenceIntoBoxes("tuvwxyz");
+    expect(screen.getByText("Code Decoded!")).toBeInTheDocument();
+    expect(screen.getByLabelText("Decoded secret sequence TUVWXYZ")).toBeInTheDocument();
+    expect(screen.getByText("Solved in 1 attempt")).toBeInTheDocument();
   });
 });

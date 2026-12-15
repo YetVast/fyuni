@@ -1,13 +1,19 @@
 "use client";
 
-import { Popover } from "@base-ui/react/popover";
-import { AlertTriangle, CheckCircle2, Eye, Flame, Info, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Eye, RotateCcw } from "lucide-react";
 import * as React from "react";
 import { DecodingTrail } from "@/components/fyugos/1s2d/DecodingTrail";
+import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ONES2D_DIFFICULTIES, getDifficultyConfig } from "@/lib/fyugos/1s2d/config";
-import { normalizeGuessInput, validateGuess } from "@/lib/fyugos/1s2d/engine";
+import {
+  formatElapsedTime,
+  isWinningClue,
+  normalizeGuessInput,
+  scoreGuess,
+  validateGuess,
+} from "@/lib/fyugos/1s2d/engine";
 import {
   createInitialRoundState,
   getPublicRoundSnapshot,
@@ -40,7 +46,7 @@ function consoleReducer(
   return oneS2dRoundReducer(state, action);
 }
 
-function EssentialRulesContent() {
+function OneS2dInstructions() {
   return (
     <div className="space-y-2.5 text-xs leading-relaxed text-muted-foreground">
       <ul className="space-y-1.5 text-foreground">
@@ -64,11 +70,11 @@ function EssentialRulesContent() {
 }
 
 export function OneS2dConsole() {
-  const [hasStarted, setHasStarted] = React.useState(false);
-  const [infoOpen, setInfoOpen] = React.useState(false);
   const [roundState, dispatch] = React.useReducer(consoleReducer, null);
   const [boxChars, setBoxChars] = React.useState<string[]>(() => Array(4).fill(""));
   const [inputFeedback, setInputFeedback] = React.useState<string | null>(null);
+  const [timerRunning, setTimerRunning] = React.useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = React.useState(0);
   const boxRefs = React.useRef<Array<HTMLInputElement | null>>([]);
 
   React.useEffect(() => {
@@ -76,39 +82,65 @@ export function OneS2dConsole() {
     dispatch({ type: "init", difficultyId: "easy" });
   }, []);
 
+  React.useEffect(() => {
+    if (!timerRunning) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [timerRunning]);
+
   const snapshot = React.useMemo(
     () => (roundState ? getPublicRoundSnapshot(roundState) : null),
     [roundState],
   );
 
-  const handleStartGame = () => {
-    setInfoOpen(false);
-    setHasStarted(true);
-    window.requestAnimationFrame(() => {
-      boxRefs.current[0]?.focus();
-    });
+  const resetDraftAndTimer = (length: number) => {
+    setBoxChars(Array(length).fill(""));
+    setInputFeedback(null);
+    setTimerRunning(false);
+    setElapsedSeconds(0);
   };
 
-  const resetDraftBoxes = (length: number) => {
+  const resetDraftOnly = (length: number) => {
     setBoxChars(Array(length).fill(""));
     setInputFeedback(null);
   };
 
-  const submitSequence = (candidate: string, length: number) => {
-    if (!snapshot) {
+  const submitSequence = (candidate: string) => {
+    if (!roundState || roundState.status !== "playing") {
       return;
     }
-    const validation = validateGuess(candidate, snapshot.difficulty.id);
+
+    const validation = validateGuess(candidate, roundState.difficultyId);
     if (!validation.valid) {
       setInputFeedback(validation.message);
       return;
     }
 
+    const config = getDifficultyConfig(roundState.difficultyId);
+    const clue = scoreGuess(roundState.secretCode, validation.normalizedGuess);
+    const willWin = isWinningClue(clue, config.length);
+
+    if (willWin) {
+      setTimerRunning(false);
+    } else if (!timerRunning) {
+      setTimerRunning(true);
+    }
+
     dispatch({ type: "submit-guess", rawGuess: validation.normalizedGuess });
-    resetDraftBoxes(length);
-    window.requestAnimationFrame(() => {
-      boxRefs.current[0]?.focus();
-    });
+    resetDraftOnly(config.length);
+
+    if (!willWin) {
+      window.requestAnimationFrame(() => {
+        boxRefs.current[0]?.focus();
+      });
+    }
   };
 
   const handleBoxChange = (index: number, rawValue: string) => {
@@ -149,7 +181,7 @@ export function OneS2dConsole() {
     setInputFeedback(null);
 
     if (nextChars.every((value) => value.length === 1)) {
-      submitSequence(nextChars.join(""), difficulty.length);
+      submitSequence(nextChars.join(""));
       return;
     }
 
@@ -204,7 +236,7 @@ export function OneS2dConsole() {
     event.preventDefault();
     const validation = validateGuess(pasted, snapshot.difficulty.id);
     if (validation.valid) {
-      submitSequence(validation.normalizedGuess, snapshot.difficulty.length);
+      submitSequence(validation.normalizedGuess);
       return;
     }
     setInputFeedback(validation.message);
@@ -221,8 +253,16 @@ export function OneS2dConsole() {
 
     dispatch({ type: "request-difficulty-change", difficultyId: nextDifficulty });
     if (willResetImmediately) {
-      resetDraftBoxes(getDifficultyConfig(nextDifficulty).length);
+      resetDraftAndTimer(getDifficultyConfig(nextDifficulty).length);
     }
+  };
+
+  const handleReveal = () => {
+    if (!snapshot || snapshot.status !== "playing") {
+      return;
+    }
+    setTimerRunning(false);
+    dispatch({ type: "reveal-secret" });
   };
 
   const handleRestart = () => {
@@ -232,7 +272,7 @@ export function OneS2dConsole() {
     const willResetImmediately = snapshot.status !== "playing" || snapshot.attemptCount === 0;
     dispatch({ type: "request-new-round" });
     if (willResetImmediately) {
-      resetDraftBoxes(snapshot.difficulty.length);
+      resetDraftAndTimer(snapshot.difficulty.length);
       window.requestAnimationFrame(() => {
         boxRefs.current[0]?.focus();
       });
@@ -248,48 +288,14 @@ export function OneS2dConsole() {
         ? snapshot.pendingConfirmation.targetDifficultyId
         : snapshot.difficulty.id;
     dispatch({ type: "confirm-pending" });
-    resetDraftBoxes(getDifficultyConfig(targetDifficulty).length);
+    resetDraftAndTimer(getDifficultyConfig(targetDifficulty).length);
     window.requestAnimationFrame(() => {
       boxRefs.current[0]?.focus();
     });
   };
 
-  const handleScrollToHistory = () => {
-    const historyEl = document.getElementById("ones2d-attempts-history");
-    if (historyEl && typeof historyEl.scrollIntoView === "function") {
-      historyEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
   const titleRow = (
-    <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
-      <div>
-        <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          1s2d
-        </h1>
-        <p className="text-sm text-muted-foreground">Decode the Code</p>
-      </div>
-
-      <Popover.Root open={infoOpen} onOpenChange={setInfoOpen}>
-        <Popover.Trigger
-          aria-label="Instructions"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] border border-border bg-background text-foreground transition-colors duration-150 hover:border-brand-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Info className="h-4 w-4" aria-hidden="true" />
-        </Popover.Trigger>
-
-        <Popover.Portal>
-          <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
-            <Popover.Popup className="w-72 rounded-[var(--radius)] border border-brand-border bg-popover p-4 text-popover-foreground shadow-lg sm:w-80">
-              <Popover.Title className="mb-2 text-xs font-semibold tracking-wider text-foreground uppercase">
-                How to Play
-              </Popover.Title>
-              <EssentialRulesContent />
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-    </div>
+    <FyugoTitleRow title="1s2d" subtitle="Decode the Code" instructions={<OneS2dInstructions />} />
   );
 
   if (!snapshot) {
@@ -303,35 +309,6 @@ export function OneS2dConsole() {
     );
   }
 
-  if (!hasStarted) {
-    return (
-      <div className="mx-auto max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
-        {titleRow}
-
-        <div className="space-y-6 rounded-[var(--radius)] border border-border bg-card p-6">
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-foreground">Rules</h2>
-            <p className="text-xs text-muted-foreground">
-              Review the essentials and press Go when ready.
-            </p>
-          </div>
-
-          <EssentialRulesContent />
-
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            onClick={handleStartGame}
-            className="w-full"
-          >
-            Go
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   const { difficulty, attempts, attemptCount, status, revealedSecret, pendingConfirmation } =
     snapshot;
   const isPlaying = status === "playing";
@@ -339,63 +316,38 @@ export function OneS2dConsole() {
     pendingConfirmation?.type === "change-difficulty"
       ? pendingConfirmation.targetDifficultyId
       : difficulty.id;
+  const formattedTime = formatElapsedTime(elapsedSeconds);
 
   return (
     <div className="mx-auto max-w-xl space-y-5 px-4 py-8 sm:px-6 sm:py-12">
-      {/* Row 1 — Title row */}
+      {/* Standardized Title Row */}
       {titleRow}
 
-      {/* Row 2 — Mode selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 items-center gap-2.5">
-          <label
-            htmlFor="ones2d-mode-select"
-            className="shrink-0 text-sm font-medium text-foreground"
-          >
-            Mode:
-          </label>
-          <select
-            id="ones2d-mode-select"
-            value={selectValue}
-            onChange={handleModeChange}
-            className={cn(
-              "h-9 w-full rounded-[var(--radius)] border bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              difficulty.isGodMode ? "border-brand-border" : "border-input",
-            )}
-          >
-            {ONES2D_DIFFICULTIES.map((mode) => (
-              <option key={mode.id} value={mode.id}>
-                {mode.optionLabel}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {difficulty.isGodMode ? (
-          <span className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-brand-border bg-accent px-2 py-1 font-mono text-[11px] font-semibold text-accent-foreground">
-            <Flame className="h-3 w-3" aria-hidden="true" />
-            <span>A–Z</span>
-          </span>
-        ) : null}
-      </div>
-
-      {/* Row 3 — Game controls */}
-      <div className="flex items-center justify-between gap-2 border-y border-border py-2.5">
-        <button
-          type="button"
-          onClick={handleScrollToHistory}
-          className="inline-flex h-8 items-center rounded-[var(--radius)] px-2 font-mono text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      {/* Row 1 — Difficulty and controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <select
+          aria-label="Difficulty"
+          value={selectValue}
+          onChange={handleModeChange}
+          className={cn(
+            "h-9 min-w-0 flex-1 rounded-[var(--radius)] border bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:max-w-xs",
+            difficulty.isGodMode ? "border-brand-border" : "border-input",
+          )}
         >
-          Attempts: {attemptCount}
-        </button>
+          {ONES2D_DIFFICULTIES.map((mode) => (
+            <option key={mode.id} value={mode.id}>
+              {mode.optionLabel}
+            </option>
+          ))}
+        </select>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             disabled={!isPlaying}
-            onClick={() => dispatch({ type: "reveal-secret" })}
+            onClick={handleReveal}
           >
             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reveal</span>
@@ -443,86 +395,98 @@ export function OneS2dConsole() {
         </div>
       ) : null}
 
-      {/* Row 4 — Decode input */}
-      <div className="space-y-3 py-2 text-center">
-        <p className="font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          Decode
-        </p>
-
-        <div
-          role="group"
-          aria-label="Decode"
-          className="flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5"
-        >
-          {Array.from({ length: difficulty.length }, (_, index) => (
-            <input
-              key={`${difficulty.id}-box-${index}`}
-              ref={(el) => {
-                boxRefs.current[index] = el;
-              }}
-              type="text"
-              inputMode={difficulty.characterKind === "digits" ? "numeric" : "text"}
-              autoCapitalize={difficulty.characterKind === "alphabets" ? "characters" : "none"}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={1}
-              disabled={!isPlaying}
-              value={boxChars[index] ?? ""}
-              onChange={(event) => handleBoxChange(index, event.target.value)}
-              onKeyDown={(event) => handleBoxKeyDown(index, event)}
-              onPaste={handleBoxPaste}
-              aria-label={`Decode character ${index + 1} of ${difficulty.length}`}
-              className={cn(
-                "h-11 w-9 shrink-0 rounded-[var(--radius)] border bg-card text-center font-mono text-base font-semibold text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-12 sm:w-12 sm:text-lg",
-                boxChars[index] ? "border-brand-border" : "border-input",
-              )}
-            />
-          ))}
-        </div>
-
-        {inputFeedback || snapshot.lastRejection ? (
-          <p role="alert" className="text-xs font-medium text-destructive">
-            {inputFeedback ?? snapshot.lastRejection}
-          </p>
-        ) : null}
+      {/* Row 2 — Timer */}
+      <div className="flex items-center justify-center">
+        <span className="inline-flex items-center gap-1.5 font-mono text-sm font-medium text-muted-foreground tabular-nums">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Time: {formattedTime}</span>
+        </span>
       </div>
 
-      {/* Victory or Revealed outcome */}
+      {/* Row 3 — Decode input (or Success / Revealed outcome) */}
+      {isPlaying ? (
+        <div className="space-y-3 py-1 text-center">
+          <p className="font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            Decode
+          </p>
+
+          <div
+            role="group"
+            aria-label="Decode"
+            className="flex flex-nowrap items-center justify-center gap-1 sm:gap-2.5"
+          >
+            {Array.from({ length: difficulty.length }, (_, index) => (
+              <input
+                key={`${difficulty.id}-box-${index}`}
+                ref={(el) => {
+                  boxRefs.current[index] = el;
+                }}
+                type="text"
+                inputMode={difficulty.characterKind === "digits" ? "numeric" : "text"}
+                autoCapitalize={difficulty.characterKind === "alphabets" ? "characters" : "none"}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={1}
+                value={boxChars[index] ?? ""}
+                onChange={(event) => handleBoxChange(index, event.target.value)}
+                onKeyDown={(event) => handleBoxKeyDown(index, event)}
+                onPaste={handleBoxPaste}
+                aria-label={`Decode character ${index + 1} of ${difficulty.length}`}
+                className={cn(
+                  "h-11 w-9 shrink-0 rounded-[var(--radius)] border bg-card text-center font-mono text-base font-semibold text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-12 sm:w-12 sm:text-lg",
+                  boxChars[index] ? "border-brand-border" : "border-input",
+                )}
+              />
+            ))}
+          </div>
+
+          {inputFeedback || snapshot.lastRejection ? (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {inputFeedback ?? snapshot.lastRejection}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {status === "won" && revealedSecret ? (
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-col items-center gap-3 rounded-[var(--radius)] border border-brand-border bg-secondary/45 p-4 text-center"
+          className="flex flex-col items-center gap-3 rounded-[var(--radius)] border border-brand-border bg-secondary/45 p-5 text-center"
         >
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-            <span className="text-sm font-semibold text-foreground">Code Decoded!</span>
+            <span className="text-base font-semibold text-foreground">Code Decoded!</span>
             <Badge tone="success" className="font-mono">
               {difficulty.length}S 0D
             </Badge>
           </div>
 
           <div
-            aria-label={`Revealed secret code ${revealedSecret}`}
-            className="flex items-center justify-center gap-1.5"
+            aria-label={`Decoded secret sequence ${revealedSecret}`}
+            className="flex flex-nowrap items-center justify-center gap-1 sm:gap-2"
           >
             {Array.from(revealedSecret).map((char, idx) => (
               <span
                 key={`won-secret-${idx}`}
-                className="inline-flex h-9 w-8 items-center justify-center rounded-[var(--radius)] border border-brand-border bg-accent font-mono text-sm font-semibold text-accent-foreground sm:h-10 sm:w-10"
+                className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] border border-brand-border bg-accent font-mono text-base font-semibold text-accent-foreground sm:h-11 sm:w-11"
               >
                 {char}
               </span>
             ))}
           </div>
 
-          <p className="font-mono text-xs text-muted-foreground">
-            Solved in {attemptCount} {attemptCount === 1 ? "attempt" : "attempts"}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-xs text-muted-foreground">
+            <span>
+              Solved in {attemptCount} {attemptCount === 1 ? "attempt" : "attempts"}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Time: {formattedTime}</span>
+          </div>
 
           <Button type="button" variant="primary" size="sm" onClick={handleRestart}>
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Play Again</span>
+            <span>Go Again</span>
           </Button>
         </div>
       ) : null}
@@ -531,21 +495,21 @@ export function OneS2dConsole() {
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-col items-center gap-3 rounded-[var(--radius)] border border-border bg-muted/40 p-4 text-center"
+          className="flex flex-col items-center gap-3 rounded-[var(--radius)] border border-border bg-muted/40 p-5 text-center"
         >
           <div className="flex items-center gap-2">
             <Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <span className="text-sm font-semibold text-foreground">Round Revealed</span>
+            <span className="text-base font-semibold text-foreground">Round Revealed</span>
           </div>
 
           <div
-            aria-label={`Revealed secret code ${revealedSecret}`}
-            className="flex items-center justify-center gap-1.5"
+            aria-label={`Revealed secret sequence ${revealedSecret}`}
+            className="flex flex-nowrap items-center justify-center gap-1 sm:gap-2"
           >
             {Array.from(revealedSecret).map((char, idx) => (
               <span
                 key={`revealed-secret-${idx}`}
-                className="inline-flex h-9 w-8 items-center justify-center rounded-[var(--radius)] border border-brand-border bg-card font-mono text-sm font-semibold text-foreground sm:h-10 sm:w-10"
+                className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] border border-brand-border bg-card font-mono text-base font-semibold text-foreground sm:h-11 sm:w-11"
               >
                 {char}
               </span>
@@ -559,7 +523,7 @@ export function OneS2dConsole() {
         </div>
       ) : null}
 
-      {/* Row 5 — Attempts history */}
+      {/* Row 4 — Attempts history (unsuccessful attempts only, newest first) */}
       <DecodingTrail attempts={attempts} />
     </div>
   );

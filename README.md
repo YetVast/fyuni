@@ -1,13 +1,14 @@
 # FYUni
 
-**FYUni** is a unified digital Fyugo platform by **Yet Vast Solutions (YVS)** where visitors discover curated **Fyugos** and enter embedded playable experiences directly in the browser without login barriers.
+**FYUni** is the unified digital Fyugo platform within **FYUniverse**, built by **Yet Vast Solutions (YVS)** so visitors can discover curated **Fyugos** and launch embedded playable experiences directly in the browser without login barriers.
 
 ## Status
 
 **V0.1 — Platform Evolution & First Playable Fyugo (`1s2d`)**
 
+- **Homepage (`/`):** Introduces **FYUniverse** (`Welcome to FYUniverse`) and directs visitors into **Explore Fyugos** (`/fyugos`) and **About FYUni** (`/about`).
 - **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
-- **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–7` digit levels plus 4-letter **God Mode**).
+- **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**).
 - **izuzu** enables instant guest play using a lightweight, session-only browser identifier (`No login need, just go and have fun`).
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 
@@ -66,7 +67,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 ```text
 ├── src/
 │   ├── app/
-│   │   ├── about/page.tsx         # About FYUni, terminology, and roadmap
+│   │   ├── about/page.tsx         # About FYUni, FYUniverse context, terminology & roadmap
 │   │   ├── fyugos/page.tsx        # Explore Fyugos + GoLoc & search discovery
 │   │   ├── fyugos/[slug]/page.tsx # Reusable Fyugo detail experience
 │   │   ├── fyugos/1s2d/page.tsx   # Embedded playable route for 1s2d — Decode the Code
@@ -75,12 +76,12 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 │   │   ├── globals.css            # YVS Visual Language v1.0 light/dark CSS variables
 │   │   ├── layout.tsx             # Root layout, Inter/JetBrains Mono fonts, theme bootstrap
 │   │   ├── not-found.tsx          # Custom 404 page
-│   │   ├── page.tsx               # Minimal homepage ("Enter the World of Fyugos")
+│   │   ├── page.tsx               # Welcome to FYUniverse homepage
 │   │   ├── robots.ts              # Robots metadata route
 │   │   └── sitemap.ts             # XML sitemap metadata route
 │   ├── components/
 │   │   ├── brand/                 # FyuniMark SVG emblem
-│   │   ├── fyugos/1s2d/           # OneS2dConsole, DecodingTrail
+│   │   ├── fyugos/                # Shared FyugoTitleRow + 1s2d/ (OneS2dConsole, DecodingTrail)
 │   │   ├── games/                 # FyugoCard, FyugoExplorer (GoLoc), FyugoStatusBadge
 │   │   ├── guest/                 # IzuzuEntryCard, IzuzuBadge, useIzuzuSession
 │   │   ├── layout/                # SiteHeader, MobileNav, ThemeToggle, SiteFooter

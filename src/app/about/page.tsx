@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "About FYUni",
   description:
-    "Learn about FYUni by Yet Vast Solutions, GoLoc embedded Fyugos, izuzu guest play, platform terminology, and the V0.1-to-Future roadmap.",
+    "Learn about FYUni within the FYUniverse ecosystem by Yet Vast Solutions, GoLoc embedded Fyugos, izuzu guest play, platform terminology, and the V0.1-to-Future roadmap.",
   openGraph: {
     title: "About FYUni — Digital Fyugo Platform",
     description:
-      "Product identity, GoLoc discovery, izuzu guest access, terminology, and roadmap for FYUni.",
+      "Product identity, FYUniverse context, GoLoc discovery, izuzu guest access, terminology, and roadmap for FYUni.",
     type: "website",
     url: "/about",
   },

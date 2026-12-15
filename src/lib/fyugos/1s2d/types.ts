@@ -1,4 +1,4 @@
-export type OneS2dDifficultyId = "easy" | "medium" | "hard" | "expert" | "god";
+export type OneS2dDifficultyId = "easy" | "medium" | "hard" | "god";
 
 export type OneS2dCharacterKind = "digits" | "alphabets";
 
