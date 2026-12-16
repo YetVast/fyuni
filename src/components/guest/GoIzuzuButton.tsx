@@ -14,8 +14,8 @@ export interface GoIzuzuButtonProps {
 }
 
 /**
- * Compact header guest-identity control ("Go izuzu") shared across desktop and mobile.
- * Replaces the large Instant Guest Access banner without adding login or registration.
+ * Compact header guest-identity control ("Go as izuzu") shared across desktop and mobile.
+ * Guest play never requires authentication or triggers OAuth redirects.
  */
 export function GoIzuzuButton({ className }: GoIzuzuButtonProps) {
   const { session, enterAsIzuzu } = useIzuzuSession();
@@ -29,14 +29,15 @@ export function GoIzuzuButton({ className }: GoIzuzuButtonProps) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        aria-label="Go izuzu"
+        aria-label="Go as izuzu"
         className={cn(
           "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius)] border border-brand-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors duration-200 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3",
           className,
         )}
       >
         <span aria-hidden="true">👻</span>
-        <span>Go izuzu</span>
+        <span className="sm:hidden">izuzu</span>
+        <span className="hidden sm:inline">Go as izuzu</span>
         <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
       </Popover.Trigger>
 
@@ -58,9 +59,7 @@ export function GoIzuzuButton({ className }: GoIzuzuButtonProps) {
               </div>
 
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {session
-                  ? "Guest session active as izuzu. No login needed—jump straight into any playable Fyugo."
-                  : "Enter as izuzu for instant guest play with zero login required."}
+                No login needed, just go and have fun.
               </p>
 
               <div className="flex flex-col gap-1.5 pt-1">

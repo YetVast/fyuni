@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { PlayerAuthControls } from "@/components/auth/PlayerAuthControls";
 import { FyuniMark } from "@/components/brand/FyuniMark";
-import { GoIzuzuButton } from "@/components/guest/GoIzuzuButton";
 import { MobileNav, type NavItem } from "@/components/layout/MobileNav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
@@ -36,7 +36,7 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <GoIzuzuButton />
+          <PlayerAuthControls />
           <MobileNav items={PRIMARY_NAV_ITEMS} />
         </div>
       </div>

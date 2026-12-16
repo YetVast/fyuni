@@ -2,6 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import React from "react";
 import { afterEach, vi } from "vitest";
+import { clearIzuzuSession } from "@/lib/guest-session";
+
+vi.mock("server-only", () => ({}));
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -49,6 +52,7 @@ export const mockRouterPush = vi.fn();
 afterEach(() => {
   cleanup();
   mockRouterPush.mockReset();
+  clearIzuzuSession();
   if (typeof window !== "undefined") {
     window.sessionStorage.clear();
   }

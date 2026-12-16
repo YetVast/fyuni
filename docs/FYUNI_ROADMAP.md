@@ -24,26 +24,32 @@ Establish the public-facing FYUni website, `/fyugos` discovery UX, **GoLoc** fil
 
 ---
 
-## V1 — Expanded Playable Fyugos (**Planned**)
+## V1 — Optional Yet Vast Auth (`Fyudee`) & Platform Expansion (**Implemented — Auth Milestone**)
 
-Transition additional showcase Fyugos into playable in-platform experiences inside FYUni.
+Introduce optional **Yet Vast Auth** authentication for **Fyudees** while preserving first-class **izuzu** guest play and zero-login access to all public Fyugos.
 
-### Planned Requirements
+### Implemented in V1 (Yet Vast Auth Integration)
 
-- Multiple playable Fyugos hosted directly inside FYUni.
+- **Official SDK Integration (`@yetvast/auth@^0.3.2`):** Registry-backed application discovery (`createYetVastAuthClient({ authServerOrigin, appOrigin })`) and canonical callback derivation (`/api/auth/callback`) with zero hardcoded Application IDs.
+- **PKCE S256 OAuth Flow:** `GET /api/auth/authorize` (Google default persistent provider, short-lived `HttpOnly` transaction cookies) and `GET /api/auth/callback` (server-to-server `/api/token` exchange, central JWKS assertion verification, `iss`/`aud`/`exp`/`authKind === "persistent"` validation, temporary cookie cleanup).
+- **FYUni-Owned Host-Bound Session:** Signed HS256 `fyuni_session` (`HttpOnly`, `SameSite=Lax`, `Secure` in production, no wildcard `.yetvast.com` domain), `GET /api/auth/session` (distinguishing loading, guest, and verified Fyudee states), and CSRF/Origin-protected `POST /api/auth/logout`.
+- **Header & Mobile UI Integration:** **Go as izuzu** (_"No login needed, just go and have fun."_) and **Sign in** for guests, verified **Fyudee** identity popover with account links and **Sign out**, plus non-blocking loading and dismissible error states.
+- **Gameplay Separation Preserved:** Authentication remains strictly optional and decoupled from `1s2d`, `Ultimate Tic-Tac-Toe`, and `Pandhidoku`.
+
+### Planned V1 Expansion (Runtime & Additional Fyugos)
+
+- Additional showcase Fyugos hosted directly inside FYUni.
 - Shared in-platform execution environment interpreting structured Fyugo definitions where appropriate.
-- Consistent launcher chrome, loading state, error boundary, and clean exit flow.
 - Extended Fyugo metadata contracts without rewriting discovery UI.
 
 ---
 
-## V2 — Fyudee Identity and Progress (**Planned**)
+## V2 — Persisted Fyudee Progress & Leaderboards (**Planned**)
 
-Integrate **Yet Vast Auth** and persistent player state using approved YVS backend architecture.
+Build opt-in persistent player features on top of the V1 verified **Fyudee** identity.
 
 ### Planned Requirements
 
-- **Fyudee** registration and authentication via central Yet Vast Auth.
 - Player profiles and persisted play history.
 - Verified server-side score persistence and player statistics.
 - Leaderboards and achievement foundations.

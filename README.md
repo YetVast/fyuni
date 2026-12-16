@@ -4,14 +4,15 @@
 
 ## Status
 
-**V0.1 — Platform Evolution & Embedded Playable Fyugos (`1s2d`, `Ultimate Tic-Tac-Toe`, & `Pandhidoku`)**
+**V1 — Optional Yet Vast Auth (`Fyudee`) + `izuzu` Guest Play & Embedded Fyugos (`1s2d`, `Ultimate Tic-Tac-Toe`, & `Pandhidoku`)**
 
 - **Homepage (`/`):** Introduces **FYUniverse** (`Welcome to FYUniverse`) with dedicated SEO metadata (`FYUniverse | Explore Interactive Fyugos on FYUni`) and directs visitors into **Explore Fyugos** (`/fyugos`) and **About FYUni** (`/about`).
+- **Optional Yet Vast Auth (`Fyudee`):** Integrates `@yetvast/auth@^0.3.2` (`createYetVastAuthClient` with registry-backed discovery, PKCE `S256`, Google persistent identity, JWKS verification, and FYUni-owned host-bound HTTP-only `fyuni_session` cookies) via `/api/auth/authorize`, `/api/auth/callback`, `/api/auth/session`, and `/api/auth/logout`.
+- **izuzu Guest Experience:** Remains a first-class, zero-login experience (`Go as izuzu` — _"No login needed, just go and have fun."_) using lightweight, session-only browser identifiers (`sessionStorage`). Signing in is never required to browse or play any available Fyugo.
 - **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
 - **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**) with futuristic four-digit slot-machine catalogue artwork.
 - **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** (`/fyugos/ultimate-tic-tac-toe`) is the second playable GoLoc Fyugo with **1 Fyudee** (vs alpha-beta AI `O`) and **2 Fyudees** (local pass-and-play with **Meet the Fyudees** name entry) across nine interlocking 3×3 boards.
 - **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Levels** (49 deterministic levels from `5×5` to `11×11`) and **Random** (`7×7`–`11×11`), gesture controls (tap tail / long-press pig / double-tap clear), `Manual` (default) / `Automatic` / `I'm Pro` tail modes, Info-popup **Region Opacity** (`2x`–`10x`, default `5x`), confirmed **Reveal**, ~25% thicker dark mascot/tail outlines, a standardized 11-color region palette, and purely in-memory progression without persistence.
-- **izuzu** enables instant guest play using the compact header **Go izuzu** control and a lightweight, session-only browser identifier (`Session-only · No account required`), backed by shared platform exit confirmation (`FyugoExitGuard`) while playing.
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 
 ## YVS Guidelines
@@ -20,24 +21,24 @@ This repository follows `yvs-guidelines` **v1.2.2** as recorded in [`.yvs/standa
 
 ## Tech Stack
 
-| Layer              | Technology                                        | Classification / Notes            |
-| ------------------ | ------------------------------------------------- | --------------------------------- |
-| Language           | TypeScript (`strict`, `noUncheckedIndexedAccess`) | YVS Mandatory                     |
-| Frontend           | React 19 / Next.js App Router                     | YVS Mandatory / Default           |
-| Styling            | Tailwind CSS v4 + YVS Visual Language v1.0 tokens | YVS Mandatory                     |
-| UI Components      | Local shadcn/ui pattern on `@base-ui/react`       | YVS Default (Base UI primitive)   |
-| Icons              | `lucide-react`                                    | YVS Default                       |
-| Validation         | `zod`                                             | YVS Default                       |
-| Authentication     | None in V0/V0.1 (`izuzu` guest sessions only)     | Documented exception (V2 planned) |
-| Database / Storage | None in V0/V0.1 (typed local catalogue + assets)  | Documented exception              |
-| Hosting            | Vercel                                            | YVS Default                       |
-| Testing            | Vitest + React Testing Library                    | YVS Default                       |
+| Layer              | Technology                                                       | Classification / Notes          |
+| ------------------ | ---------------------------------------------------------------- | ------------------------------- |
+| Language           | TypeScript (`strict`, `noUncheckedIndexedAccess`)                | YVS Mandatory                   |
+| Frontend           | React 19 / Next.js App Router                                    | YVS Mandatory / Default         |
+| Styling            | Tailwind CSS v4 + YVS Visual Language v1.0 tokens                | YVS Mandatory                   |
+| UI Components      | Local shadcn/ui pattern on `@base-ui/react`                      | YVS Default (Base UI primitive) |
+| Icons              | `lucide-react`                                                   | YVS Default                     |
+| Validation         | `zod`                                                            | YVS Default                     |
+| Authentication     | Optional Yet Vast Auth (`@yetvast/auth@^0.3.2`) + `izuzu` guests | Host-bound `fyuni_session` (V1) |
+| Database / Storage | None in V0–V1 (typed local catalogue + static assets)            | V2 persistence planned          |
+| Hosting            | Vercel                                                           | YVS Default                     |
+| Testing            | Vitest + React Testing Library                                   | YVS Default                     |
 
 ### Exceptions from YVS Defaults
 
 See [`.yvs/standards.json`](.yvs/standards.json) and [`docs/decisions/`](docs/decisions/):
 
-- **Authentication, Database & Storage:** Deferred to later releases. V0.1 uses a Zod-validated local catalogue (`src/data/fyugos.ts`), ephemeral `sessionStorage` for `izuzu` guest sessions, and static assets in `public/images/fyugos/`.
+- **Database & Storage:** Deferred to V2. V1 uses a Zod-validated local catalogue (`src/data/fyugos.ts`), ephemeral `sessionStorage` for `izuzu` guest sessions, host-bound HTTP-only session cookies for optional `Fyudee` sign-in, and static assets in `public/images/fyugos/`.
 - **UI Primitives:** Local shadcn/ui-pattern components built directly on `@base-ui/react` and Tailwind CSS v4 tokens.
 
 ## Getting Started
@@ -112,7 +113,13 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 
 ## Environment Variables
 
-See [`.env.example`](.env.example). V0.1 requires **no secrets, API keys, or backend credentials**. Only optional `NEXT_PUBLIC_SITE_URL` is supported for canonical metadata URLs.
+See [`.env.example`](.env.example).
+
+- `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_APP_ORIGIN`: Canonical origin of the FYUni deployment (`http://localhost:3000` locally, or `https://<canonical-fyuni-origin>` in production) used for SEO metadata and Yet Vast Auth application discovery.
+- `YETVAST_AUTH_ORIGIN`: Central Yet Vast Auth authority origin (`https://auth.yetvast.com`).
+- `FYUNI_SESSION_SECRET`: Server-only secret (minimum 32 characters) used to sign FYUni's host-bound `fyuni_session` HTTP-only JWT cookie.
+- `YETVAST_AUTH_CLIENT_SECRET` (optional): Confidential consumer secret if provisioned in Yet Vast Auth `appadmin`.
+- `NPM_TOKEN`: Build-time/CI GitHub Packages token with `read:packages` scope used by `.npmrc` to install `@yetvast/auth`. Never commit tokens or expose them to browser bundles.
 
 ## Scripts
 
@@ -132,8 +139,9 @@ See [`.env.example`](.env.example). V0.1 requires **no secrets, API keys, or bac
 FYUni deploys as a standard monolithic Next.js App Router project on Vercel:
 
 1. Connect the repository to a Vercel project (`Framework Preset: Next.js`).
-2. Optionally set `NEXT_PUBLIC_SITE_URL` to the production origin (defaults automatically via `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL` when deployed on Vercel).
-3. Run `npm run build` / push to `main` for production deployment.
+2. Configure environment variables in Vercel Project Settings: `NPM_TOKEN` (`read:packages` for `@yetvast/auth` installation), `NEXT_PUBLIC_SITE_URL` (canonical FYUni origin), `YETVAST_AUTH_ORIGIN=https://auth.yetvast.com`, `FYUNI_SESSION_SECRET` (32+ char random secret), and optional `YETVAST_AUTH_CLIENT_SECRET`.
+3. Ensure FYUni is registered and approved in the Yet Vast Auth Application List with callback `https://<canonical-fyuni-origin>/api/auth/callback` before enabling live **Fyudee** sign-in.
+4. Run `npm run build` / push to `main` for production deployment.
 
 ## Documentation Index
 

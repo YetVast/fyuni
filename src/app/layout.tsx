@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { AuthErrorBanner } from "@/components/auth/AuthErrorBanner";
+import { PlayerAuthProvider } from "@/components/auth/PlayerAuthProvider";
 import { FyugoExitGuardProvider } from "@/components/fyugos/FyugoExitGuard";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -86,13 +88,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to main content
         </a>
-        <FyugoExitGuardProvider>
-          <SiteHeader />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <SiteFooter fyugos={fyugos} />
-        </FyugoExitGuardProvider>
+        <PlayerAuthProvider>
+          <FyugoExitGuardProvider>
+            <SiteHeader />
+            <AuthErrorBanner />
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
+            <SiteFooter fyugos={fyugos} />
+          </FyugoExitGuardProvider>
+        </PlayerAuthProvider>
       </body>
     </html>
   );

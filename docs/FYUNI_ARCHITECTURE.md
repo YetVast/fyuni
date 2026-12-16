@@ -2,12 +2,13 @@
 
 ## 1. Architectural Approach
 
-FYUni V0.1 is built as a focused **Next.js App Router** application using **React 19**, **TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)**, **Tailwind CSS v4**, **`@base-ui/react`**, **`lucide-react`**, and **`zod`**, targeting **Vercel** deployment.
+FYUni V1 is built as a **Next.js App Router** application using **React 19**, **TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)**, **Tailwind CSS v4**, **`@base-ui/react`**, **`lucide-react`**, **`zod`**, and **`@yetvast/auth@^0.3.2`**, targeting **Vercel** deployment.
 
-Key engineering principles followed in V0.1:
+Key engineering principles followed in V0.1 & V1:
 
-- **Simplicity before infrastructure:** Zero database, authentication backend, CMS, or premature multi-game runtime engine.
-- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `FyugoExitGuardProvider`, `GoIzuzuButton`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `UltimateTicTacToeConsole`, `UltimateBoard`, `PandhidokuConsole`, `PandhidokuBoard`, `ThemeToggle`, `MobileNav`, `Button`).
+- **Simplicity before infrastructure:** Zero runtime database (`Firestore`), CMS, or premature multi-game runtime engine.
+- **Optional authentication & strict gameplay decoupling:** **izuzu** guest sessions (`sessionStorage`) and optional **Fyudee** sessions (host-bound `fyuni_session` HTTP-only JWT cookie issued after Yet Vast Auth JWKS verification) remain strictly independent of game execution.
+- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`PlayerAuthProvider`, `PlayerAuthControls`, `AuthErrorBanner`, `FyugoExplorer`, `FyugoExitGuardProvider`, `GoIzuzuButton`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `UltimateTicTacToeConsole`, `UltimateBoard`, `PandhidokuConsole`, `PandhidokuBoard`, `ThemeToggle`, `MobileNav`, `Button`).
 - **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`, while shared Fyugo SEO generation lives in `src/lib/fyugo-metadata.ts`.
 - **Clean separation of game logic and UI:** `1s2d` (`src/lib/fyugos/1s2d/`), `Ultimate Tic-Tac-Toe` (`src/lib/fyugos/ultimate-tic-tac-toe/`), and `Pandhidoku` (`src/lib/fyugos/pandhidoku/`) isolate pure game rules, puzzle generation, uniqueness verification, validation, and state transitions from React presentation components.
 
@@ -26,6 +27,10 @@ Key engineering principles followed in V0.1:
 | `/games`                       | `src/app/games/page.tsx`                       | Server Component (Redirect)               | Redirects legacy `/games` requests to `/fyugos`                             |
 | `/games/[slug]`                | `src/app/games/[slug]/page.tsx`                | Server Component (Redirect)               | Redirects legacy `/games/[slug]` requests to `/fyugos` equivalents          |
 | `/about`                       | `src/app/about/page.tsx`                       | Server Component (Static)                 | Product overview, terminology glossary, and V0.1-to-Future roadmap          |
+| `/api/auth/authorize`          | `src/app/api/auth/authorize/route.ts`          | Route Handler (`force-dynamic`)           | Initiates Yet Vast Auth OAuth PKCE `S256` flow (Google default)             |
+| `/api/auth/callback`           | `src/app/api/auth/callback/route.ts`           | Route Handler (`force-dynamic`)           | Validates state/PKCE, exchanges code, verifies JWKS assertion & sets cookie |
+| `/api/auth/session`            | `src/app/api/auth/session/route.ts`            | Route Handler (`force-dynamic`)           | Returns current guest or verified Fyudee identity + CSRF token              |
+| `/api/auth/logout`             | `src/app/api/auth/logout/route.ts`             | Route Handler (`force-dynamic`)           | Origin/CSRF-protected sign-out clearing host-bound FYUni session cookies    |
 | `/robots.txt`                  | `src/app/robots.ts`                            | Metadata Route                            | Crawler instructions                                                        |
 | `/sitemap.xml`                 | `src/app/sitemap.ts`                           | Metadata Route                            | Deduplicated sitemap listing `/`, `/fyugos`, `/about`, and Fyugos           |
 | `404`                          | `src/app/not-found.tsx`                        | Server Component                          | Graceful fallback for invalid routes or unknown slugs                       |
@@ -37,6 +42,10 @@ Key engineering principles followed in V0.1:
 ```text
 src/
 ├── components/
+│   ├── auth/                            # Optional Yet Vast Auth UI integration
+│   │   ├── PlayerAuthProvider.tsx       # Client session context (loading | guest | authenticated)
+│   │   ├── PlayerAuthControls.tsx       # Header Go as izuzu / Sign in / Fyudee popover
+│   │   └── AuthErrorBanner.tsx          # Non-blocking dismissible auth error notice
 │   ├── brand/FyuniMark.tsx              # Geometric SVG emblem using YVS Indigo & Yellow tokens
 │   ├── fyugos/                          # Reusable Fyugo layout, exit guard & embedded Fyugo UIs
 │   │   ├── FyugoExitGuard.tsx           # Shared "Leave this Fyugo?" link & Back confirmation
@@ -67,6 +76,10 @@ src/
 │   ├── fyugos.ts                        # Catalogue data & authoritative GoLoc/href helpers
 │   └── platform.ts                      # Platform copy, terminology, and roadmap definitions
 ├── lib/
+│   ├── auth/
+│   │   ├── redirect.ts                  # Open-redirect-safe returnTo path sanitizer
+│   │   ├── session.ts                   # Server-only host-bound HS256 session & CSRF helpers
+│   │   └── yetvast-auth.ts              # Server-only @yetvast/auth client & persistent claim checks
 │   ├── fyugos/
 │   │   ├── 1s2d/                        # Pure 1s2d engine (config, code gen, S/D scoring, reducer)
 │   │   ├── ultimate-tic-tac-toe/        # Pure Ultimate Tic-Tac-Toe rules, state & alpha-beta AI
@@ -76,6 +89,7 @@ src/
 │   ├── site.ts                          # Safe metadataBase & canonical URL origin resolution
 │   └── utils.ts                         # Tailwind class merging helper
 └── types/
+    ├── auth.ts                          # Client-safe Fyudee identity & auth error message contracts
     └── fyugo.ts                         # Zod schemas including executionMode & GoLoc refinements
 ```
 
@@ -102,11 +116,19 @@ No component duplicates GoLoc eligibility logic or hardcodes separate GoLoc card
 
 ---
 
-## 5. Guest Session Approach (`src/lib/guest-session.ts`)
+## 5. Guest & Optional Fyudee Session Architecture
+
+### `izuzu` Guest Sessions (`src/lib/guest-session.ts`)
 
 - **Session-Only Scope:** Uses `window.sessionStorage` under `fyuni.izuzu.session` (distinct from persistent saved accounts) with a strict Zod schema (`displayName: "izuzu"`, `persistenceScope: "session-only"`).
-- **Generated Anonymous Identifier:** Uses `crypto.randomUUID()` (or `crypto.getRandomValues` fallback) to avoid hardcoded shared IDs while collecting zero personal data.
+- **Generated Anonymous Identifier:** Uses `crypto.randomUUID()` (or `crypto.getRandomValues` fallback) to avoid hardcoded shared IDs while collecting zero personal data and zero fabricated `yvUserId` values.
 - **Hydration Safety:** `useIzuzuSession` reads/establishes session state inside `useEffect` after mount so SSR HTML stays deterministic.
+
+### Optional `Fyudee` Sessions via Yet Vast Auth (`src/lib/auth/`)
+
+- **SDK Discovery Contract:** `createYetVastAuthClient({ authServerOrigin, appOrigin })` (`@yetvast/auth@^0.3.2`) dynamically discovers FYUni's approved canonical `applicationId` and callback URL (`${appOrigin}/api/auth/callback`) from `https://auth.yetvast.com` without hardcoding registration IDs.
+- **OAuth & JWKS Verification:** `GET /api/auth/authorize` creates a PKCE `S256` transaction (`Google` default persistent provider) and stores `state`, `codeVerifier`, `expiresAt`, and sanitized `returnTo` in `HttpOnly`, `SameSite=Lax`, `Secure` (in production) host-bound cookies. `GET /api/auth/callback` validates state (`timingSafeEqualStrings`), transaction expiry, and authorization code, executes `client.exchangeCallback({ code, codeVerifier })` (verifying asymmetric JWT signatures via central JWKS), enforces exact `iss`, `aud`, `exp`, `authKind === "persistent"`, and `yvUserId`, and clears temporary cookies.
+- **FYUni-Owned Session (`fyuni_session`):** Signed HS256 JWT (`iss: "fyuni"`, `aud: "fyuni-session"`, 7-day TTL) stored in a host-bound `HttpOnly`, `SameSite=Lax`, `Secure` (in production), `Path=/` cookie with **no `Domain` attribute** (never `.yetvast.com`). `POST /api/auth/logout` enforces `Origin`/`Referer` + double-submit `fyuni_csrf` / `x-fyuni-csrf` checks before clearing cookies and returning the user cleanly to guest mode.
 
 ---
 

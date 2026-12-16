@@ -24,9 +24,9 @@ export const PLATFORM_COPY = {
     secondaryCta: "About FYUni",
   },
   guestEntry: {
-    cta: "Go izuzu",
-    caption: "Enter as izuzu for instant guest play with zero login required.",
-    badge: "Go izuzu",
+    cta: "Go as izuzu",
+    caption: "No login needed, just go and have fun.",
+    badge: "Go as izuzu",
   },
   about: {
     heading: "About FYUni",
@@ -42,7 +42,7 @@ export const PLATFORM_COPY = {
     description:
       "The unified digital platform within FYUniverse for discovering and entering Fyugos, built by Yet Vast Solutions.",
     statusNote:
-      "V0.1 Platform Release — 1s2d, Ultimate Tic-Tac-Toe, and Pandhidoku are playable inside GoLoc for izuzu guest sessions alongside six upcoming showcase Fyugos.",
+      "V1 Platform Release — 1s2d, Ultimate Tic-Tac-Toe, and Pandhidoku are playable inside GoLoc for izuzu guests and optional Yet Vast Auth Fyudee sessions alongside six upcoming showcase Fyugos.",
   },
 } as const;
 
@@ -67,9 +67,9 @@ export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
   },
   {
     term: "izuzu",
-    role: "Guest Player (V0 / V0.1)",
+    role: "Guest Player",
     description:
-      "A lightweight, anonymous guest identity allowing anyone to enter playable Fyugos immediately without authentication.",
+      "A first-class, anonymous guest identity allowing anyone to enter playable Fyugos immediately without signing in—no login needed, just go and have fun.",
   },
   {
     term: "GoLoc",
@@ -85,9 +85,9 @@ export const PLATFORM_TERMINOLOGY: readonly TerminologyEntry[] = [
   },
   {
     term: "Fyudee",
-    role: "Identified Player (V2)",
+    role: "Authenticated Player (V1)",
     description:
-      "An authenticated player identity planned for V2 via Yet Vast Auth with persisted progress and statistics.",
+      "A player authenticated optionally via central Yet Vast Auth, establishing a verified yvUserId without making login a barrier to play.",
   },
   {
     term: "Fyudev",
@@ -115,23 +115,24 @@ export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
   },
   {
     version: "V1",
-    title: "Expanded Playable Fyugos",
-    status: "planned",
-    summary: "Bring additional showcase Fyugos online inside a shared FYUni runtime.",
+    title: "Optional Yet Vast Auth (Fyudee) & Playable Expansion",
+    status: "implemented",
+    summary:
+      "Optional central Yet Vast Auth integration for Fyudee identity while preserving frictionless izuzu guest play.",
     items: [
-      "Multiple playable Fyugos hosted directly inside FYUni",
-      "Shared runtime launcher with loading, error boundary, and consistent exit flow",
-      "Structured runtime manifests alongside existing catalogue metadata",
+      "Optional Fyudee sign-in via central Yet Vast Auth (PKCE S256, server-side code exchange, JWKS assertion verification, and host-bound FYUni session cookies)",
+      "First-class izuzu guest access ('Go as izuzu' — No login needed, just go and have fun) completely decoupled from gameplay",
+      "Safe sign-out returning authenticated Fyudees cleanly to guest play without disrupting public navigation",
     ],
   },
   {
     version: "V2",
-    title: "Fyudee Identity & Progress",
+    title: "Persisted Progress & Leaderboards",
     status: "planned",
-    summary: "Yet Vast Auth integration and persistent Fyudee player progression.",
+    summary: "Opt-in Fyudee player profiles, persisted scores, and leaderboards.",
     items: [
-      "Fyudee sign-in and profiles via Yet Vast Auth",
       "Server-verified score persistence, round history, and player statistics",
+      "Player profiles and cross-device progression",
       "Leaderboards and achievement foundations",
     ],
   },

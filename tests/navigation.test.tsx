@@ -9,7 +9,7 @@ import { getAllFyugos } from "@/data/fyugos";
 import { getExistingIzuzuSession } from "@/lib/guest-session";
 
 describe("FYUni navigation, theming, footer, and about page", () => {
-  it("renders streamlined navigation without Categories and supports Go izuzu compact guest popover", () => {
+  it("renders streamlined navigation without Categories and supports Go as izuzu + Sign in controls", () => {
     render(<SiteHeader />);
 
     expect(screen.getByRole("link", { name: /FYUni/i })).toHaveAttribute("href", "/");
@@ -20,27 +20,31 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
 
-    const goIzuzuBtn = screen.getByRole("button", { name: /Go izuzu/i });
+    expect(screen.getByRole("button", { name: /Sign in/i })).toBeInTheDocument();
+    const goIzuzuBtn = screen.getByRole("button", { name: /Go as izuzu/i });
     expect(goIzuzuBtn).toBeInTheDocument();
     fireEvent.click(goIzuzuBtn);
 
     expect(screen.getByText("izuzu Guest")).toBeInTheDocument();
+    expect(screen.getByText("No login needed, just go and have fun.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enter as izuzu" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Enter as izuzu" }));
     expect(getExistingIzuzuSession()?.displayName).toBe("izuzu");
 
     // Reopen popover to verify active izuzu session text switches to Continue as izuzu
-    fireEvent.click(screen.getByRole("button", { name: /Go izuzu/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Go as izuzu/i }));
     expect(screen.getByRole("button", { name: "Continue as izuzu" })).toBeInTheDocument();
   });
 
-  it("renders mobile drawer navigation without Instant Guest Access", () => {
+  it("renders mobile drawer navigation with Sign in and Go as izuzu guest entry", () => {
     render(<MobileNav items={[{ label: "Home", href: "/" }]} />);
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
 
     expect(screen.getByLabelText("Mobile navigation")).toBeInTheDocument();
     expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Go as izuzu/i })).not.toBeInTheDocument();
+    expect(screen.getByText("No login needed, just go and have fun.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Go as izuzu/i })).toBeInTheDocument();
   });
 
   it("toggles light and dark theme class and persists preference", () => {
@@ -85,7 +89,7 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     expect(screen.getByText("GoLoc")).toBeInTheDocument();
     expect(screen.getByText("izuzu")).toBeInTheDocument();
     expect(screen.getByText("Go Fyugo")).toBeInTheDocument();
-    expect(screen.getByText("Implemented")).toBeInTheDocument();
-    expect(screen.getAllByText("Planned")).toHaveLength(3);
+    expect(screen.getAllByText("Implemented")).toHaveLength(2);
+    expect(screen.getAllByText("Planned")).toHaveLength(2);
   });
 });

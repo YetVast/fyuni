@@ -11,20 +11,20 @@
 | **FYUniverse** | Broader gaming ecosystem                                 | Introduced on homepage and About overview                                                  |
 | **FYUni**      | Digital Fyugo platform                                   | Implemented (public web platform + embedded GoLoc)                                         |
 | **Fyugo**      | Individual interactive experience                        | Implemented (`1s2d`, `Ultimate Tic-Tac-Toe`, & `Pandhidoku` playable + 6 showcase entries) |
-| **izuzu**      | Guest player identity                                    | Implemented (lightweight session-only guest access)                                        |
+| **izuzu**      | Guest player identity                                    | Implemented (first-class zero-login guest access)                                          |
 | **GoLoc**      | Discovery collection/filter for embedded playable Fyugos | Implemented (derived from playable + embedded rules)                                       |
 | **Go Fyugo**   | Primary card/detail CTA to enter an experience           | Implemented across cards and detail views                                                  |
-| **Fyudee**     | Authenticated player identity / local player role        | Used for `1 Fyudee` / `2 Fyudees` match modes; auth planned for V2                         |
+| **Fyudee**     | Authenticated player identity / local player role        | Optional Yet Vast Auth sign-in (`yvUserId`) in V1 + `1 Fyudee` / `2 Fyudees` match modes   |
 | **Fyudev**     | Independent Fyugo creator                                | Documented as future ecosystem role                                                        |
 | **Fyuno Dev**  | Future standalone downloadable creator application       | Documented as future capability (distinct from FYUni)                                      |
 | **Fyuniloc**   | Existing local development/runtime prototype             | Referenced in documentation only; kept separate                                            |
 
-## 3. V0.1 Experience
+## 3. V0.1 & V1 Experience
 
-In **V0.1**, FYUni delivers a focused public platform and its first playable embedded Fyugo while keeping authentication and backend persistence intentionally deferred:
+In **V0.1 & V1**, FYUni delivers a focused public platform, three embedded playable Fyugos, and optional **Yet Vast Auth** authentication for **Fyudees** while preserving zero-barrier **izuzu** guest play:
 
 - **Homepage (`/`):** Displays **Welcome to FYUniverse**, a concise description of FYUniverse and FYUni, and primary actions for **Explore Fyugos** (`/fyugos`) and **About FYUni** (`/about`), paired with explicit SEO metadata (`FYUniverse | Explore Interactive Fyugos on FYUni`, canonical URL, Open Graph, Twitter/X, and indexing directives).
-- **Explore Fyugos (`/fyugos`):** Full catalogue browser with **GoLoc** toggle (filtering strictly to embedded, playable Fyugos) and live search, paired with compact **Go izuzu** guest access in the shared header.
+- **Explore Fyugos (`/fyugos`):** Full catalogue browser with **GoLoc** toggle (filtering strictly to embedded, playable Fyugos) and live search, paired with **Go as izuzu** guest access and optional **Sign in** controls in the shared header.
 - **Playable Embedded Fyugo Chrome & Navigation:** Every embedded Fyugo shares `FyugoTitleRow` (YVS yellow `#FFFF11` centered title with a restrained YVS Indigo-Violet `#4B0084` border, neutral subtitle, and far-right **Info** popover) plus a shared platform exit confirmation (`FyugoExitGuard`: **Leave this Fyugo?** / **Stay** / **Exit Fyugo**) when navigating away mid-session.
 - **Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code**, featuring `FyugoTitleRow`, difficulty selector + **Reveal** / **Restart** controls, elapsed timer (`Time: 00:00`), direct single-row character input boxes, newest-first unsuccessful attempts history, a **Code Decoded!** success panel with **Go Again**, and bespoke futuristic four-digit slot-machine catalogue artwork.
 - **Playable Embedded Fyugo (`/fyugos/ultimate-tic-tac-toe`):** **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge**, featuring `FyugoTitleRow`, **1 Fyudee** (human `X` vs AI `O`) and **2 Fyudees** (guarded by the **Meet the Fyudees** name-entry dialog before match start), **Fyudee X** / **Fyudee O** identity cards, a dedicated turn indicator directly beneath the cards and above instructions, forced-board highlighting, confirmation on active restart/mode change, and **Match Won!** / **Match Draw!** panels.
@@ -47,10 +47,11 @@ In **V0.1**, FYUni delivers a focused public platform and its first playable emb
 | `FYU-05` | Pixel Quest                                                | Adventure | Showcase       | Coming Soon  |
 | `FYU-06` | Brain Circuit                                              | Logic     | Showcase       | Coming Soon  |
 
-## 4. izuzu Guest Experience
+## 4. izuzu Guest & Optional Fyudee Experience
 
-- Visitors can inspect or initialize their guest session from the shared header using the compact **Go izuzu** button and popover (`Enter as izuzu` / `Continue as izuzu`) with zero login forms, emails, passwords, or large guest banners (**Instant Guest Access** is removed).
-- Embedded playable Fyugos initialize a lightweight browser-session record (`sessionStorage`) with an anonymous generated `sessionId` and display name `izuzu` without cluttering the gameplay UI.
+- **izuzu (Guest Player):** Visitors can play immediately without creating an account or signing in. The header and mobile drawer provide **Go as izuzu** with the supporting copy _"No login needed, just go and have fun."_, establishing a session-only `sessionStorage` record with zero OAuth redirects and zero fabricated `yvUserId` values.
+- **Fyudee (Authenticated Player):** Visitors who choose **Sign in** authenticate centrally via **Yet Vast Auth** (`https://auth.yetvast.com`) using Google and PKCE `S256`, returning to FYUni with a host-bound `fyuni_session` cookie, verified `yvUserId` identity indicator, account links, and safe **Sign out** returning cleanly to guest mode.
+- **Gameplay Separation:** Authentication never gates game discovery, launch, restart, or play. Both `izuzu` and `Fyudee` play the same Fyugos identically; score persistence, player stats, leaderboards, and achievements remain deferred to V2.
 
 ## 5. First Embedded Playable Fyugo: 1s2d — Decode the Code
 
@@ -91,4 +92,4 @@ In **V0.1**, FYUni delivers a focused public platform and its first playable emb
 
 - **Fyuniloc** remains a separate local development/runtime prototype and is not merged into FYUni.
 - **Fyuno Dev** will remain a dedicated creator application rather than inflating the public player platform.
-- Authenticated **Fyudee** accounts, persisted scores, and leaderboards remain scheduled for **V2**.
+- Persisted **Fyudee** scores, player statistics, profiles, and leaderboards remain scheduled for **V2**.
