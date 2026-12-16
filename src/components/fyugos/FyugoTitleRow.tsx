@@ -36,7 +36,7 @@ export function FyugoTitleRow({
       <div aria-hidden="true" className="h-9 w-9" />
 
       <div className="text-center">
-        <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="font-mono text-2xl font-semibold tracking-tight text-yetvast-yellow sm:text-3xl">
           {title}
         </h1>
         <p className="text-sm text-muted-foreground">{subtitle}</p>

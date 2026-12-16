@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
 import {
   AlertTriangle,
   Bot,
@@ -11,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import * as React from "react";
+import { useFyugoExitGuard } from "@/components/fyugos/FyugoExitGuard";
 import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { MarkGlyph } from "@/components/fyugos/ultimate-tic-tac-toe/MarkGlyph";
 import { UltimateBoard } from "@/components/fyugos/ultimate-tic-tac-toe/UltimateBoard";
@@ -115,11 +117,64 @@ function UltimateInstructions() {
   );
 }
 
-function getPlayerIdentity(mode: UltimateGameMode, mark: PlayerMark): string {
+interface FyudeeNames {
+  X: string;
+  O: string;
+}
+
+const DEFAULT_TWO_FYUDEE_NAMES: FyudeeNames = {
+  X: "Fyudee 1",
+  O: "Fyudee 2",
+};
+
+const MAX_FYUDEE_NAME_LENGTH = 24;
+
+function validateFyudeeNames(
+  firstRaw: string,
+  secondRaw: string,
+): {
+  error: string | null;
+  names: FyudeeNames | null;
+} {
+  const first = firstRaw.trim();
+  const second = secondRaw.trim();
+
+  if (!first || !second) {
+    return {
+      error: "Please enter names for both Fyudee 1 and Fyudee 2.",
+      names: null,
+    };
+  }
+
+  if (first.length > MAX_FYUDEE_NAME_LENGTH || second.length > MAX_FYUDEE_NAME_LENGTH) {
+    return {
+      error: `Each Fyudee name must be ${MAX_FYUDEE_NAME_LENGTH} characters or fewer.`,
+      names: null,
+    };
+  }
+
+  if (first.toLowerCase() === second.toLowerCase()) {
+    return {
+      error: "Use two distinct names so Fyudee X and Fyudee O stay clearly identifiable.",
+      names: null,
+    };
+  }
+
+  return {
+    error: null,
+    names: { X: first, O: second },
+  };
+}
+
+function getPlayerIdentity(
+  mode: UltimateGameMode,
+  mark: PlayerMark,
+  playerNames: FyudeeNames,
+): string {
   if (mode === "one-fyudee") {
     return mark === "X" ? "You (Fyudee)" : "Computer (Second Fyudee)";
   }
-  return mark === "X" ? "Fyudee 1" : "Fyudee 2";
+  return playerNames[mark];
 }
 
 function getModeLabel(mode: UltimateGameMode): string {
@@ -141,6 +196,11 @@ export function UltimateTicTacToeConsole({
     initialMatchState?.mode ?? "one-fyudee",
   );
   const [hasStarted, setHasStarted] = React.useState(initialStarted);
+  const [playerNames, setPlayerNames] = React.useState<FyudeeNames>(DEFAULT_TWO_FYUDEE_NAMES);
+  const [showNamesModal, setShowNamesModal] = React.useState(false);
+  const [fyudee1Draft, setFyudee1Draft] = React.useState("");
+  const [fyudee2Draft, setFyudee2Draft] = React.useState("");
+  const [namesError, setNamesError] = React.useState<string | null>(null);
   const [matchState, dispatch] = React.useReducer(
     matchReducer,
     initialMatchState ?? createInitialMatchState("one-fyudee"),
@@ -148,6 +208,8 @@ export function UltimateTicTacToeConsole({
   const [pendingConfirmation, setPendingConfirmation] = React.useState<PendingConfirmation | null>(
     null,
   );
+
+  useFyugoExitGuard(hasStarted && matchState.status === "playing");
 
   const matchEpochRef = React.useRef(0);
   const aiTimerRef = React.useRef<number | null>(null);
@@ -215,10 +277,46 @@ export function UltimateTicTacToeConsole({
     };
   }, [aiThinking, matchState, aiDelayMs]);
 
+  const openNamesDialog = () => {
+    setFyudee1Draft("");
+    setFyudee2Draft("");
+    setNamesError(null);
+    setShowNamesModal(true);
+  };
+
   const handleStartMatch = () => {
+    if (selectedMode === "two-fyudees") {
+      setPendingConfirmation(null);
+      openNamesDialog();
+      return;
+    }
+
     invalidatePendingAi();
     setPendingConfirmation(null);
-    dispatch({ type: "start-match", mode: selectedMode });
+    dispatch({ type: "start-match", mode: "one-fyudee" });
+    setHasStarted(true);
+  };
+
+  const handleNamesBack = () => {
+    setShowNamesModal(false);
+    setNamesError(null);
+  };
+
+  const handleNamesSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const validation = validateFyudeeNames(fyudee1Draft, fyudee2Draft);
+    if (!validation.names) {
+      setNamesError(validation.error);
+      return;
+    }
+
+    invalidatePendingAi();
+    setPlayerNames(validation.names);
+    setSelectedMode("two-fyudees");
+    setPendingConfirmation(null);
+    setNamesError(null);
+    setShowNamesModal(false);
+    dispatch({ type: "start-match", mode: "two-fyudees" });
     setHasStarted(true);
   };
 
@@ -251,6 +349,12 @@ export function UltimateTicTacToeConsole({
       return;
     }
 
+    if (nextMode === "two-fyudees") {
+      setPendingConfirmation(null);
+      openNamesDialog();
+      return;
+    }
+
     invalidatePendingAi();
     setSelectedMode(nextMode);
     setPendingConfirmation(null);
@@ -263,9 +367,15 @@ export function UltimateTicTacToeConsole({
     }
     const targetMode =
       pendingConfirmation.type === "change-mode" ? pendingConfirmation.targetMode : matchState.mode;
+    setPendingConfirmation(null);
+
+    if (pendingConfirmation.type === "change-mode" && targetMode === "two-fyudees") {
+      openNamesDialog();
+      return;
+    }
+
     invalidatePendingAi();
     setSelectedMode(targetMode);
-    setPendingConfirmation(null);
     dispatch({ type: "reset-match", mode: targetMode });
   };
 
@@ -281,6 +391,108 @@ export function UltimateTicTacToeConsole({
       subtitle="The Ultimate Strategy Challenge"
       instructions={<UltimateInstructions />}
     />
+  );
+
+  const namesModal = (
+    <Dialog.Root
+      open={showNamesModal}
+      onOpenChange={(open) => {
+        if (!open) {
+          handleNamesBack();
+        }
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" />
+        <Dialog.Popup
+          aria-labelledby="meet-the-fyudees-title"
+          aria-describedby="meet-the-fyudees-description"
+          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius)] border border-brand-border bg-card p-5 shadow-2xl focus:outline-none sm:p-6"
+        >
+          <Dialog.Title
+            id="meet-the-fyudees-title"
+            className="text-base font-semibold text-foreground"
+          >
+            Meet the Fyudees
+          </Dialog.Title>
+          <Dialog.Description
+            id="meet-the-fyudees-description"
+            className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
+          >
+            Enter names for both local players before starting the match.
+          </Dialog.Description>
+
+          <form onSubmit={handleNamesSubmit} noValidate className="mt-4 space-y-3.5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="uttt-fyudee-1-name"
+                className="flex items-center justify-between text-xs font-medium text-foreground"
+              >
+                <span>Fyudee 1 Name</span>
+                <span className="font-mono text-[11px] text-muted-foreground">Fyudee X</span>
+              </label>
+              <input
+                id="uttt-fyudee-1-name"
+                name="fyudee1Name"
+                type="text"
+                autoComplete="off"
+                value={fyudee1Draft}
+                onChange={(event) => {
+                  setFyudee1Draft(event.target.value);
+                  if (namesError) {
+                    setNamesError(null);
+                  }
+                }}
+                placeholder="Enter Fyudee 1 name"
+                required
+                className="h-9 w-full rounded-[var(--radius)] border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="uttt-fyudee-2-name"
+                className="flex items-center justify-between text-xs font-medium text-foreground"
+              >
+                <span>Fyudee 2 Name</span>
+                <span className="font-mono text-[11px] text-muted-foreground">Fyudee O</span>
+              </label>
+              <input
+                id="uttt-fyudee-2-name"
+                name="fyudee2Name"
+                type="text"
+                autoComplete="off"
+                value={fyudee2Draft}
+                onChange={(event) => {
+                  setFyudee2Draft(event.target.value);
+                  if (namesError) {
+                    setNamesError(null);
+                  }
+                }}
+                placeholder="Enter Fyudee 2 name"
+                required
+                className="h-9 w-full rounded-[var(--radius)] border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+            </div>
+
+            {namesError ? (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {namesError}
+              </p>
+            ) : null}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={handleNamesBack}>
+                Back
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Start Match
+              </Button>
+            </div>
+          </form>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 
   if (!hasStarted) {
@@ -355,6 +567,8 @@ export function UltimateTicTacToeConsole({
             </Button>
           </div>
         </div>
+
+        {namesModal}
       </div>
     );
   }
@@ -362,7 +576,7 @@ export function UltimateTicTacToeConsole({
   const { mode, currentPlayer, forcedBoardIndex, status, winner } = matchState;
   const selectValue =
     pendingConfirmation?.type === "change-mode" ? pendingConfirmation.targetMode : mode;
-  const currentPlayerLabel = getPlayerIdentity(mode, currentPlayer);
+  const currentPlayerLabel = getPlayerIdentity(mode, currentPlayer, playerNames);
   const destinationText =
     forcedBoardIndex !== null
       ? `Play in ${POSITION_LABELS[forcedBoardIndex]} board`
@@ -429,43 +643,12 @@ export function UltimateTicTacToeConsole({
         </div>
       ) : null}
 
-      {/* Player identities & active turn status */}
+      {/* Player identities, current turn indicator & gameplay instructions */}
       <div className="mx-auto w-full max-w-[34rem] space-y-2.5 rounded-[var(--radius)] border border-border bg-card p-3 sm:p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge tone="neutral" className="font-mono">
-            Mode: {getModeLabel(mode)}
-          </Badge>
-
-          {status === "playing" ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex items-center gap-2 text-xs font-medium text-foreground"
-            >
-              {aiThinking ? (
-                <>
-                  <Loader2
-                    className="h-3.5 w-3.5 text-primary motion-safe:animate-spin"
-                    aria-hidden="true"
-                  />
-                  <span>Computer is thinking (O)...</span>
-                </>
-              ) : (
-                <>
-                  <MarkGlyph mark={currentPlayer} className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    Turn: {currentPlayerLabel} ({currentPlayer})
-                  </span>
-                </>
-              )}
-            </div>
-          ) : null}
-        </div>
-
         <div className="grid grid-cols-2 gap-2 text-xs">
           {(["X", "O"] as const).map((mark) => {
             const isTurn = status === "playing" && currentPlayer === mark;
-            const identity = getPlayerIdentity(mode, mark);
+            const identity = getPlayerIdentity(mode, mark, playerNames);
             return (
               <div
                 key={mark}
@@ -481,15 +664,44 @@ export function UltimateTicTacToeConsole({
                 <MarkGlyph mark={mark} className="h-4 w-4 shrink-0" />
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{identity}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground">Mark {mark}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground">Fyudee {mark}</p>
                 </div>
               </div>
             );
           })}
         </div>
 
+        {status === "playing" ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="uttt-turn-indicator"
+            className="flex items-center justify-center gap-2 border-t border-border/60 pt-2 text-xs font-medium text-foreground"
+          >
+            {aiThinking ? (
+              <>
+                <Loader2
+                  className="h-3.5 w-3.5 text-primary motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Computer (Second Fyudee) is thinking — Fyudee O&apos;s Turn</span>
+              </>
+            ) : (
+              <>
+                <MarkGlyph mark={currentPlayer} className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {currentPlayerLabel} — Fyudee {currentPlayer}&apos;s Turn
+                </span>
+              </>
+            )}
+          </div>
+        ) : null}
+
         {status === "playing" && !aiThinking ? (
-          <p className="text-center font-mono text-[11px] text-muted-foreground">
+          <p
+            data-testid="uttt-destination-instruction"
+            className="text-center font-mono text-[11px] text-muted-foreground"
+          >
             {destinationText}
           </p>
         ) : null}
@@ -507,9 +719,9 @@ export function UltimateTicTacToeConsole({
             <span className="text-base font-semibold text-foreground">Match Won!</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-foreground">
-            <span>Winner: {getPlayerIdentity(mode, winner)}</span>
+            <span>Winner: {getPlayerIdentity(mode, winner, playerNames)}</span>
             <Badge tone="success" className="font-mono">
-              Mark: {winner}
+              Fyudee {winner}
             </Badge>
           </div>
           <Button type="button" variant="primary" size="sm" onClick={handleNewMatch}>
@@ -546,6 +758,8 @@ export function UltimateTicTacToeConsole({
         interactionLocked={pendingConfirmation !== null}
         onSelectCell={handleSelectCell}
       />
+
+      {namesModal}
     </div>
   );
 }

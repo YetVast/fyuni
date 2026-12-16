@@ -6,6 +6,8 @@ export type PandhidokuMode = "ascending" | "random";
 
 export type PandhidokuTailMode = "automatic" | "manual" | "pro";
 
+export type PandhidokuOpacityLevel = "5x" | "6x" | "7x" | "8x" | "9x" | "10x";
+
 export type PandhidokuRoundNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type PandhidokuDifficultyTier = 0 | 1 | 2 | 3;
@@ -26,6 +28,7 @@ export interface RegionColorToken {
   id: number;
   name: string;
   hex: string;
+  rgb: readonly [number, number, number];
   fillColor: string;
 }
 

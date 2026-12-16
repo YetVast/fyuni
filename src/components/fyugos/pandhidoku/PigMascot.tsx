@@ -32,8 +32,8 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
         ry="9"
         transform="rotate(-24 16.5 18.5)"
         fill="#F472B6"
-        stroke="#831843"
-        strokeWidth="2.2"
+        stroke="#1A0512"
+        strokeWidth="2.8"
       />
       <ellipse
         cx="16.8"
@@ -51,8 +51,8 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
         ry="9"
         transform="rotate(24 47.5 18.5)"
         fill="#F472B6"
-        stroke="#831843"
-        strokeWidth="2.2"
+        stroke="#1A0512"
+        strokeWidth="2.8"
       />
       <ellipse
         cx="47.2"
@@ -64,7 +64,7 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
       />
 
       {/* Round pink pig face */}
-      <circle cx="32" cy="35" r="22" fill="#F9A8D4" stroke="#831843" strokeWidth="2.4" />
+      <circle cx="32" cy="35" r="22" fill="#F9A8D4" stroke="#1A0512" strokeWidth="3" />
 
       {/* Subtle soft top highlight for modern depth */}
       <path
@@ -112,7 +112,15 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
       )}
 
       {/* Small rounded snout */}
-      <ellipse cx="32" cy="39.5" rx="9.5" ry="7" fill="#F472B6" stroke="#831843" strokeWidth="2" />
+      <ellipse
+        cx="32"
+        cy="39.5"
+        rx="9.5"
+        ry="7"
+        fill="#F472B6"
+        stroke="#1A0512"
+        strokeWidth="2.5"
+      />
 
       {/* Nostrils */}
       <ellipse cx="28.6" cy="39.3" rx="1.6" ry="2.3" fill="#6B0F39" />
@@ -125,8 +133,8 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
             ? "M26.5 49C28.2 51.6 35.8 51.6 37.5 49"
             : "M28 49.2C29.8 51 34.2 51 36 49.2"
         }
-        stroke="#831843"
-        strokeWidth="2"
+        stroke="#1A0512"
+        strokeWidth="2.5"
         strokeLinecap="round"
       />
 

@@ -3,6 +3,7 @@
 import { AlertTriangle, CheckCircle2, Clock, Eye, RotateCcw } from "lucide-react";
 import * as React from "react";
 import { DecodingTrail } from "@/components/fyugos/1s2d/DecodingTrail";
+import { useFyugoExitGuard } from "@/components/fyugos/FyugoExitGuard";
 import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,8 @@ export function OneS2dConsole() {
   const [timerRunning, setTimerRunning] = React.useState(false);
   const [elapsedSeconds, setElapsedSeconds] = React.useState(0);
   const boxRefs = React.useRef<Array<HTMLInputElement | null>>([]);
+
+  useFyugoExitGuard(roundState?.status === "playing");
 
   React.useEffect(() => {
     establishIzuzuSession();

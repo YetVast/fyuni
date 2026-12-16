@@ -28,8 +28,9 @@ const RAW_FYUGOS: unknown[] = [
     categorySlug: "logic",
     artwork: "/images/fyugos/1s2d.jpg",
     artworkAlt:
-      "Sleek obsidian code-breaking console with glowing indigo-violet cipher grid and luminous yellow code slots",
-    visualDirection: "Code-breaking console with high-contrast glyph slots and S/D clue markers",
+      "Futuristic dark obsidian and indigo-violet code-breaking slot machine console with luminous yellow trim and four glowing digit windows displaying 4, 2, 5, and 3",
+    visualDirection:
+      "Futuristic four-digit code-breaking slot machine console with indigo-violet panels and luminous yellow digit reel windows",
     status: "playable",
     executionMode: "embedded",
     playableRoute: "/fyugos/1s2d",

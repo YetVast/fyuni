@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FyuniMark } from "@/components/brand/FyuniMark";
-import { IzuzuBadge } from "@/components/guest/IzuzuBadge";
+import { GoIzuzuButton } from "@/components/guest/GoIzuzuButton";
 import { MobileNav, type NavItem } from "@/components/layout/MobileNav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
@@ -36,16 +36,7 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link
-            href="/fyugos/1s2d"
-            aria-label="Enter GoLoc playable Fyugo as izuzu"
-            className="hidden rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:inline-flex"
-          >
-            <IzuzuBadge
-              showSessionTag={false}
-              className="h-10 px-3 transition-colors duration-200 hover:bg-muted"
-            />
-          </Link>
+          <GoIzuzuButton />
           <MobileNav items={PRIMARY_NAV_ITEMS} />
         </div>
       </div>

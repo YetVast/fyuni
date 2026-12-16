@@ -1,6 +1,7 @@
 import type {
   AscendingLevelSpec,
   PandhidokuGridSize,
+  PandhidokuOpacityLevel,
   PandhidokuRandomSize,
   PandhidokuRoundNumber,
   PandhidokuTailMode,
@@ -20,7 +21,31 @@ export const PANDHIDOKU_RANDOM_SIZES: readonly PandhidokuRandomSize[] = [7, 8, 9
 
 export const PANDHIDOKU_DEFAULT_RANDOM_SIZE: PandhidokuRandomSize = 7;
 
-export const PANDHIDOKU_DEFAULT_TAIL_MODE: PandhidokuTailMode = "automatic";
+export const PANDHIDOKU_DEFAULT_TAIL_MODE: PandhidokuTailMode = "manual";
+
+export const PANDHIDOKU_DEFAULT_OPACITY_LEVEL: PandhidokuOpacityLevel = "8x";
+
+export const PANDHIDOKU_OPACITY_LEVELS: ReadonlyArray<{
+  id: PandhidokuOpacityLevel;
+  label: string;
+  alpha: number;
+}> = [
+  { id: "5x", label: "5x", alpha: 0.5 },
+  { id: "6x", label: "6x", alpha: 0.6 },
+  { id: "7x", label: "7x", alpha: 0.7 },
+  { id: "8x", label: "8x", alpha: 0.82 },
+  { id: "9x", label: "9x", alpha: 0.91 },
+  { id: "10x", label: "10x", alpha: 1.0 },
+] as const;
+
+const OPACITY_ALPHA_BY_LEVEL: Record<PandhidokuOpacityLevel, number> = {
+  "5x": 0.5,
+  "6x": 0.6,
+  "7x": 0.7,
+  "8x": 0.82,
+  "9x": 0.91,
+  "10x": 1.0,
+};
 
 export const PANDHIDOKU_TAIL_MODE_OPTIONS: ReadonlyArray<{
   id: PandhidokuTailMode;
@@ -91,17 +116,65 @@ export function getAscendingLevelSpec(level: number): AscendingLevelSpec {
  * Red, Blue, Green, Yellow, Pink, Orange, Grey, White, Purple, Light Blue, Black.
  */
 export const PANDHIDOKU_REGION_COLORS: readonly RegionColorToken[] = [
-  { id: 0, name: "Red", hex: "#EF4444", fillColor: "rgba(239, 68, 68, 0.8)" },
-  { id: 1, name: "Blue", hex: "#2563EB", fillColor: "rgba(37, 99, 235, 0.82)" },
-  { id: 2, name: "Green", hex: "#16A34A", fillColor: "rgba(22, 163, 74, 0.8)" },
-  { id: 3, name: "Yellow", hex: "#EAB308", fillColor: "rgba(234, 179, 8, 0.82)" },
-  { id: 4, name: "Pink", hex: "#EC4899", fillColor: "rgba(236, 72, 153, 0.8)" },
-  { id: 5, name: "Orange", hex: "#F97316", fillColor: "rgba(249, 115, 22, 0.82)" },
-  { id: 6, name: "Grey", hex: "#6B7280", fillColor: "rgba(107, 114, 128, 0.82)" },
-  { id: 7, name: "White", hex: "#F3F4F6", fillColor: "rgba(243, 244, 246, 0.84)" },
-  { id: 8, name: "Purple", hex: "#9333EA", fillColor: "rgba(147, 51, 234, 0.82)" },
-  { id: 9, name: "Light Blue", hex: "#38BDF8", fillColor: "rgba(56, 189, 248, 0.8)" },
-  { id: 10, name: "Black", hex: "#171717", fillColor: "rgba(23, 23, 23, 0.88)" },
+  { id: 0, name: "Red", hex: "#EF4444", rgb: [239, 68, 68], fillColor: "rgba(239, 68, 68, 0.82)" },
+  { id: 1, name: "Blue", hex: "#2563EB", rgb: [37, 99, 235], fillColor: "rgba(37, 99, 235, 0.82)" },
+  {
+    id: 2,
+    name: "Green",
+    hex: "#16A34A",
+    rgb: [22, 163, 74],
+    fillColor: "rgba(22, 163, 74, 0.82)",
+  },
+  {
+    id: 3,
+    name: "Yellow",
+    hex: "#EAB308",
+    rgb: [234, 179, 8],
+    fillColor: "rgba(234, 179, 8, 0.82)",
+  },
+  {
+    id: 4,
+    name: "Pink",
+    hex: "#EC4899",
+    rgb: [236, 72, 153],
+    fillColor: "rgba(236, 72, 153, 0.82)",
+  },
+  {
+    id: 5,
+    name: "Orange",
+    hex: "#F97316",
+    rgb: [249, 115, 22],
+    fillColor: "rgba(249, 115, 22, 0.82)",
+  },
+  {
+    id: 6,
+    name: "Grey",
+    hex: "#6B7280",
+    rgb: [107, 114, 128],
+    fillColor: "rgba(107, 114, 128, 0.82)",
+  },
+  {
+    id: 7,
+    name: "White",
+    hex: "#F3F4F6",
+    rgb: [243, 244, 246],
+    fillColor: "rgba(243, 244, 246, 0.82)",
+  },
+  {
+    id: 8,
+    name: "Purple",
+    hex: "#9333EA",
+    rgb: [147, 51, 234],
+    fillColor: "rgba(147, 51, 234, 0.82)",
+  },
+  {
+    id: 9,
+    name: "Light Blue",
+    hex: "#38BDF8",
+    rgb: [56, 189, 248],
+    fillColor: "rgba(56, 189, 248, 0.82)",
+  },
+  { id: 10, name: "Black", hex: "#171717", rgb: [23, 23, 23], fillColor: "rgba(23, 23, 23, 0.82)" },
 ] as const;
 
 /**
@@ -113,6 +186,19 @@ export function getRegionColorToken(regionId: number): RegionColorToken {
     ((Math.trunc(regionId) % PANDHIDOKU_REGION_COLORS.length) + PANDHIDOKU_REGION_COLORS.length) %
     PANDHIDOKU_REGION_COLORS.length;
   return PANDHIDOKU_REGION_COLORS[safeIndex]!;
+}
+
+/**
+ * Resolves the CSS rgba fill string for a region ID at the selected opacity intensity level (5x–10x).
+ */
+export function getRegionFillColor(
+  regionId: number,
+  opacityLevel: PandhidokuOpacityLevel = PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
+): string {
+  const token = getRegionColorToken(regionId);
+  const alpha = OPACITY_ALPHA_BY_LEVEL[opacityLevel];
+  const [r, g, b] = token.rgb;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /**

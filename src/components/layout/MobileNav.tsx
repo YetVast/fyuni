@@ -5,7 +5,6 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { FyuniMark } from "@/components/brand/FyuniMark";
-import { IzuzuEntryCard } from "@/components/guest/IzuzuEntryCard";
 
 export interface NavItem {
   label: string;
@@ -56,10 +55,6 @@ export function MobileNav({ items }: MobileNavProps) {
               </Link>
             ))}
           </nav>
-
-          <div className="mt-6 border-t border-border pt-6">
-            <IzuzuEntryCard compact onEnter={() => setOpen(false)} />
-          </div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

@@ -17,6 +17,7 @@ import {
   Trophy,
 } from "lucide-react";
 import * as React from "react";
+import { useFyugoExitGuard } from "@/components/fyugos/FyugoExitGuard";
 import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { PandhidokuBoard } from "@/components/fyugos/pandhidoku/PandhidokuBoard";
 import { PigMascot } from "@/components/fyugos/pandhidoku/PigMascot";
@@ -25,6 +26,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   PANDHIDOKU_ASCENDING_SIZES,
+  PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
+  PANDHIDOKU_OPACITY_LEVELS,
   PANDHIDOKU_RANDOM_SIZES,
   PANDHIDOKU_ROUNDS_PER_SIZE,
   PANDHIDOKU_TAIL_MODE_OPTIONS,
@@ -39,13 +42,21 @@ import {
 } from "@/lib/fyugos/pandhidoku/gameplay";
 import type {
   CellCoord,
-  PandhidokuMode,
+  PandhidokuOpacityLevel,
   PandhidokuSessionState,
   PandhidokuTailMode,
 } from "@/lib/fyugos/pandhidoku/types";
 import { cn } from "@/lib/utils";
 
-function PandhidokuInstructions() {
+interface PandhidokuInstructionsProps {
+  opacityLevel: PandhidokuOpacityLevel;
+  onChangeOpacityLevel: (level: PandhidokuOpacityLevel) => void;
+}
+
+function PandhidokuInstructions({
+  opacityLevel,
+  onChangeOpacityLevel,
+}: PandhidokuInstructionsProps) {
   return (
     <div className="space-y-2.5 text-xs leading-relaxed text-muted-foreground">
       <div className="flex items-center gap-2.5 rounded-[var(--radius)] border border-pink-400/40 bg-pink-500/10 px-2.5 py-2">
@@ -80,6 +91,24 @@ function PandhidokuInstructions() {
           </p>
         ))}
       </div>
+      <div className="flex items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 text-[11px] text-foreground">
+        <label htmlFor="pdk-region-opacity" className="font-semibold">
+          Region Opacity
+        </label>
+        <select
+          id="pdk-region-opacity"
+          aria-label="Region color opacity"
+          value={opacityLevel}
+          onChange={(event) => onChangeOpacityLevel(event.target.value as PandhidokuOpacityLevel)}
+          className="h-7 rounded-[var(--radius)] border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {PANDHIDOKU_OPACITY_LEVELS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
@@ -93,16 +122,19 @@ function TailModeDropdown({ tailMode, onSelectTailMode }: TailModeDropdownProps)
   const [open, setOpen] = React.useState(false);
   const activeOption =
     PANDHIDOKU_TAIL_MODE_OPTIONS.find((option) => option.id === tailMode) ??
-    PANDHIDOKU_TAIL_MODE_OPTIONS[0]!;
+    PANDHIDOKU_TAIL_MODE_OPTIONS[1]!;
+
+  const compactLabel = tailMode === "automatic" ? "Auto" : tailMode === "pro" ? "Pro" : null;
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label={`Tail mode: ${activeOption.label}`}
         title={`Tail mode: ${activeOption.label}`}
-        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border bg-background px-2 text-foreground transition-colors duration-150 hover:border-pink-400/70 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius)] border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors duration-150 hover:border-pink-400/70 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <PigTailMark className="h-4 w-4 shrink-0" />
+        {compactLabel ? <span className="font-mono text-xs">{compactLabel}</span> : null}
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
       </Popover.Trigger>
 
@@ -160,6 +192,9 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
       pandhidokuReducer(state, action, generators),
     initialState ?? createInitialSessionState(),
   );
+  const [opacityLevel, setOpacityLevel] = React.useState<PandhidokuOpacityLevel>(
+    PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
+  );
   const [selection, setSelection] = React.useState<{
     puzzleId: string;
     coord: CellCoord;
@@ -177,6 +212,8 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
     activePuzzleId && activePuzzle?.hasStartedTimer && timerState.puzzleId === activePuzzleId
       ? timerState.seconds
       : 0;
+
+  useFyugoExitGuard(sessionState.screen === "playing");
 
   const timerRunning = Boolean(
     activePuzzle && activePuzzle.status === "playing" && activePuzzle.hasStartedTimer,
@@ -223,7 +260,12 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
     <FyugoTitleRow
       title="Pandhidoku"
       subtitle="The Pig Logic Puzzle"
-      instructions={<PandhidokuInstructions />}
+      instructions={
+        <PandhidokuInstructions
+          opacityLevel={opacityLevel}
+          onChangeOpacityLevel={setOpacityLevel}
+        />
+      }
     />
   );
 
@@ -485,78 +527,63 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
   const isLevelsMode = sessionState.activeMode === "ascending";
   const levelSpec = puzzle.levelSpec ?? getAscendingLevelSpec(sessionState.ascendingCurrentLevel);
 
-  const selectedModeValue: PandhidokuMode =
-    sessionState.pendingConfirmation?.type === "switch-mode" &&
-    sessionState.pendingConfirmation.targetMode
-      ? sessionState.pendingConfirmation.targetMode
-      : (sessionState.activeMode ?? "ascending");
-
   return (
     <div className="pandhidoku-accent mx-auto max-w-2xl space-y-2.5 px-3 py-4 sm:space-y-3 sm:px-6 sm:py-6">
       {titleRow}
 
-      {/* Row 1 — Simplified Mode & Progress Row (exactly 3 logical elements) */}
+      {/* Row 1 — Modes | Static Mode Label (+ Level in Levels mode) | Tail dropdown */}
       <div
         aria-label="Pandhidoku mode and progress"
-        className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2 px-0.5"
+        className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-0.5"
       >
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => dispatch({ type: "request-return-to-modes" })}
-          className="h-8 px-2"
+          className="h-8 justify-self-start px-2"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Modes</span>
         </Button>
 
-        <select
-          aria-label="Gameplay mode"
-          value={selectedModeValue}
-          onChange={(event) => {
-            const nextMode = event.target.value as PandhidokuMode;
-            dispatch({ type: "request-switch-mode", mode: nextMode });
-          }}
-          className="h-8 rounded-[var(--radius)] border border-input bg-card px-2.5 font-mono text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <option value="ascending">Levels</option>
-          <option value="random">Random</option>
-        </select>
+        <div className="flex items-center justify-center gap-2 justify-self-center font-mono text-xs font-semibold text-foreground">
+          <span>{isLevelsMode ? "Levels" : "Random"}</span>
+          {isLevelsMode ? (
+            <span className="text-muted-foreground tabular-nums">
+              Level {levelSpec.level} / {PANDHIDOKU_TOTAL_LEVELS}
+            </span>
+          ) : null}
+        </div>
 
-        <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
-          {isLevelsMode ? `Level ${levelSpec.level} / ${PANDHIDOKU_TOTAL_LEVELS}` : "Random"}
-        </span>
+        <div className="justify-self-end">
+          <TailModeDropdown
+            tailMode={sessionState.tailMode}
+            onSelectTailMode={(tailMode) => dispatch({ type: "set-tail-mode", tailMode })}
+          />
+        </div>
       </div>
 
-      {/* Row 2 — Compact Gameplay Control Row (Restart, Timer, Pig count, Tail-mode dropdown) */}
+      {/* Row 2 — Restart (left) | Pig count (center) | Timer (right) */}
       <div
         aria-label="Pandhidoku controls"
-        className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
+        className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
       >
         <Button
           type="button"
           variant="secondary"
           size="sm"
           onClick={handleRestartRequest}
-          className="h-8 px-2.5"
+          className="h-8 justify-self-start px-2.5"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Restart</span>
         </Button>
 
         <span
-          aria-label={`Elapsed timer ${formattedTime}`}
-          data-testid="pandhidoku-timer"
-          className="font-mono text-sm font-semibold text-foreground tabular-nums"
-        >
-          {formattedTime}
-        </span>
-
-        <span
           aria-label={`Placed pigs ${placements.length} of ${puzzle.size}`}
           data-testid="pandhidoku-pig-count"
-          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums"
+          className="inline-flex items-center justify-center gap-1.5 justify-self-center font-mono text-xs font-semibold text-foreground tabular-nums"
         >
           <PigMascot className="h-4 w-4 shrink-0" />
           <span>
@@ -564,10 +591,13 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
           </span>
         </span>
 
-        <TailModeDropdown
-          tailMode={sessionState.tailMode}
-          onSelectTailMode={(tailMode) => dispatch({ type: "set-tail-mode", tailMode })}
-        />
+        <span
+          aria-label={`Elapsed timer ${formattedTime}`}
+          data-testid="pandhidoku-timer"
+          className="justify-self-end font-mono text-sm font-semibold text-foreground tabular-nums"
+        >
+          {formattedTime}
+        </span>
       </div>
 
       {/* Confirmation dialog before discarding active board progress */}
@@ -583,11 +613,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
               <p id="pdk-confirm-heading" className="text-xs font-semibold text-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
                   ? "Restart current puzzle?"
-                  : sessionState.pendingConfirmation.targetMode === "ascending"
-                    ? "Switch to Levels?"
-                    : sessionState.pendingConfirmation.targetMode === "random"
-                      ? "Switch to Random?"
-                      : "Return to mode selection?"}
+                  : "Return to mode selection?"}
               </p>
               <p className="text-xs text-muted-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
@@ -736,6 +762,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         placements={placements}
         manualTails={manualTails}
         tailMode={sessionState.tailMode}
+        opacityLevel={opacityLevel}
         selectedCell={selectedCell}
         status={status}
         interactionLocked={sessionState.pendingConfirmation !== null}

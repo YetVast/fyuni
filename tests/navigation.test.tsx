@@ -1,13 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import AboutPage from "@/app/about/page";
+import { MobileNav } from "@/components/layout/MobileNav";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { getAllFyugos } from "@/data/fyugos";
+import { getExistingIzuzuSession } from "@/lib/guest-session";
 
 describe("FYUni navigation, theming, footer, and about page", () => {
-  it("renders streamlined navigation without Categories and shows izuzu guest indicator", () => {
+  it("renders streamlined navigation without Categories and supports Go izuzu compact guest popover", () => {
     render(<SiteHeader />);
 
     expect(screen.getByRole("link", { name: /FYUni/i })).toHaveAttribute("href", "/");
@@ -16,7 +18,29 @@ describe("FYUni navigation, theming, footer, and about page", () => {
     expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
 
     expect(screen.queryByRole("link", { name: /Categories/i })).not.toBeInTheDocument();
-    expect(screen.getByText("izuzu")).toBeInTheDocument();
+    expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
+
+    const goIzuzuBtn = screen.getByRole("button", { name: /Go izuzu/i });
+    expect(goIzuzuBtn).toBeInTheDocument();
+    fireEvent.click(goIzuzuBtn);
+
+    expect(screen.getByText("izuzu Guest")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enter as izuzu" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Enter as izuzu" }));
+    expect(getExistingIzuzuSession()?.displayName).toBe("izuzu");
+
+    // Reopen popover to verify active izuzu session text switches to Continue as izuzu
+    fireEvent.click(screen.getByRole("button", { name: /Go izuzu/i }));
+    expect(screen.getByRole("button", { name: "Continue as izuzu" })).toBeInTheDocument();
+  });
+
+  it("renders mobile drawer navigation without Instant Guest Access", () => {
+    render(<MobileNav items={[{ label: "Home", href: "/" }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
+
+    expect(screen.getByLabelText("Mobile navigation")).toBeInTheDocument();
+    expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Go as izuzu/i })).not.toBeInTheDocument();
   });
 
   it("toggles light and dark theme class and persists preference", () => {

@@ -1,10 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OneS2dPage from "@/app/fyugos/1s2d/page";
-import { IzuzuEntryCard } from "@/components/guest/IzuzuEntryCard";
+import { getFyugoBySlug } from "@/data/fyugos";
 import * as engine from "@/lib/fyugos/1s2d/engine";
-import { getExistingIzuzuSession } from "@/lib/guest-session";
-import { mockRouterPush } from "./setup";
 
 function enterSequenceIntoBoxes(sequence: string) {
   const boxes = screen.getAllByRole("textbox");
@@ -23,9 +21,10 @@ describe("1s2d refined interface and gameplay", () => {
     vi.spyOn(engine, "generateSecretCode").mockReturnValue("7391");
     const { container } = render(<OneS2dPage />);
 
-    // Title row: centered title + subtitle, far-right Info button
+    // Title row: centered YVS yellow title + neutral subtitle, far-right Info button
     const heading = screen.getByRole("heading", { level: 1, name: "1s2d" });
     expect(heading).toBeInTheDocument();
+    expect(heading).toHaveClass("text-yetvast-yellow");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("Decode the Code")).toBeInTheDocument();
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
@@ -64,14 +63,11 @@ describe("1s2d refined interface and gameplay", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(4);
   });
 
-  it("preserves guest entry outside 1s2d via IzuzuEntryCard", () => {
-    render(<IzuzuEntryCard />);
-
-    expect(screen.getByText("No login need, just go and have fun")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Go as izuzu/i }));
-
-    expect(getExistingIzuzuSession()?.displayName).toBe("izuzu");
-    expect(mockRouterPush).toHaveBeenCalledWith("/fyugos/1s2d");
+  it("uses the futuristic four-digit slot machine catalogue artwork", () => {
+    const fyugo = getFyugoBySlug("1s2d");
+    expect(fyugo?.artwork).toBe("/images/fyugos/1s2d.jpg");
+    expect(fyugo?.artworkAlt).toMatch(/slot machine/i);
+    expect(fyugo?.artworkAlt).toMatch(/4,\s*2,\s*5,\s*and\s*3/);
   });
 
   it("starts timer on first valid attempt, renders newest-first unsuccessful history, excludes winning guess, and supports Go Again", () => {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { FyugoExitGuardProvider } from "@/components/fyugos/FyugoExitGuard";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { getAllFyugos } from "@/data/fyugos";
@@ -85,11 +86,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to main content
         </a>
-        <SiteHeader />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter fyugos={fyugos} />
+        <FyugoExitGuardProvider>
+          <SiteHeader />
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter fyugos={fyugos} />
+        </FyugoExitGuardProvider>
       </body>
     </html>
   );

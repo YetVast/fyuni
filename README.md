@@ -8,10 +8,10 @@
 
 - **Homepage (`/`):** Introduces **FYUniverse** (`Welcome to FYUniverse`) with dedicated SEO metadata (`FYUniverse | Explore Interactive Fyugos on FYUni`) and directs visitors into **Explore Fyugos** (`/fyugos`) and **About FYUni** (`/about`).
 - **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
-- **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**).
-- **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** (`/fyugos/ultimate-tic-tac-toe`) is the second playable GoLoc Fyugo with **1 Fyudee** (vs alpha-beta AI `O`) and **2 Fyudees** (local pass-and-play) across nine interlocking 3×3 boards.
-- **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Levels** (49 deterministic levels from `5×5` to `11×11`) and **Random** (`7×7`–`11×11`), gesture controls (tap tail / long-press pig / double-tap clear), `Automatic` / `Manual` / `I'm Pro` tail modes, a standardized 11-color region palette, and purely in-memory progression without persistence.
-- **izuzu** enables instant guest play using a lightweight, session-only browser identifier (`No login need, just go and have fun`).
+- **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**) with futuristic four-digit slot-machine catalogue artwork.
+- **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** (`/fyugos/ultimate-tic-tac-toe`) is the second playable GoLoc Fyugo with **1 Fyudee** (vs alpha-beta AI `O`) and **2 Fyudees** (local pass-and-play with **Meet the Fyudees** name entry) across nine interlocking 3×3 boards.
+- **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Levels** (49 deterministic levels from `5×5` to `11×11`) and **Random** (`7×7`–`11×11`), gesture controls (tap tail / long-press pig / double-tap clear), `Manual` (default) / `Automatic` / `I'm Pro` tail modes, Info-popup **Region Opacity** (`5x`–`10x`), ~25% thicker dark mascot/tail outlines, a standardized 11-color region palette, and purely in-memory progression without persistence.
+- **izuzu** enables instant guest play using the compact header **Go izuzu** control and a lightweight, session-only browser identifier (`Session-only · No account required`), backed by shared platform exit confirmation (`FyugoExitGuard`) while playing.
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 
 ## YVS Guidelines
@@ -85,9 +85,9 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 │   │   └── sitemap.ts             # XML sitemap metadata route
 │   ├── components/
 │   │   ├── brand/                 # FyuniMark SVG emblem
-│   │   ├── fyugos/                # Shared FyugoTitleRow + 1s2d/ + ultimate-tic-tac-toe/ + pandhidoku/
+│   │   ├── fyugos/                # Shared FyugoTitleRow + FyugoExitGuard + 1s2d/ + ultimate-tic-tac-toe/ + pandhidoku/
 │   │   ├── games/                 # FyugoCard, FyugoExplorer (GoLoc), FyugoStatusBadge
-│   │   ├── guest/                 # IzuzuEntryCard, IzuzuBadge, useIzuzuSession
+│   │   ├── guest/                 # GoIzuzuButton, useIzuzuSession
 │   │   ├── layout/                # SiteHeader, MobileNav, ThemeToggle, SiteFooter
 │   │   └── ui/                    # Base UI + CVA primitives (Button, Badge, Card, Separator)
 │   ├── data/

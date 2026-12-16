@@ -108,9 +108,10 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     const tracker = createDeterministicGenerators();
     const { container } = render(<PandhidokuConsole generators={tracker.generators} />);
 
-    // Standardized centered title row
+    // Standardized YVS yellow centered title row
     const heading = screen.getByRole("heading", { level: 1, name: "Pandhidoku" });
     expect(heading).toBeInTheDocument();
+    expect(heading).toHaveClass("text-yetvast-yellow");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("The Pig Logic Puzzle")).toBeInTheDocument();
 
@@ -124,6 +125,19 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(screen.getByText(/Automatic:/i)).toBeInTheDocument();
     expect(screen.getByText(/Manual:/i)).toBeInTheDocument();
     expect(screen.getByText(/I'm Pro:/i)).toBeInTheDocument();
+
+    // Info popup includes compact 5x-10x region opacity selector defaulting to 8x
+    const opacitySelect = screen.getByLabelText("Region color opacity") as HTMLSelectElement;
+    expect(opacitySelect.value).toBe("8x");
+    expect(Array.from(opacitySelect.options).map((o) => o.text)).toEqual([
+      "5x",
+      "6x",
+      "7x",
+      "8x",
+      "9x",
+      "10x",
+    ]);
+
     fireEvent.click(infoBtn);
     expect(screen.queryByText("How to Play")).not.toBeInTheDocument();
 
@@ -199,23 +213,28 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
-    // Mode row: Modes, [Levels/Random], Level 1 / 49 (NO grid-size badge or Round X / 7 badge)
+    // Mode row: Modes (left), static Levels + Level 1 / 49 (center), Tail-mode dropdown (right, Manual default = icon only)
     const modeRow = screen.getByLabelText("Pandhidoku mode and progress");
     expect(within(modeRow).getByRole("button", { name: "Modes" })).toBeInTheDocument();
-    const modeSelect = within(modeRow).getByLabelText("Gameplay mode") as HTMLSelectElement;
-    expect(Array.from(modeSelect.options).map((o) => o.text)).toEqual(["Levels", "Random"]);
+    expect(within(modeRow).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(modeRow).getByText("Levels")).toBeInTheDocument();
     expect(within(modeRow).getByText("Level 1 / 49")).toBeInTheDocument();
     expect(within(modeRow).queryByText("5×5")).not.toBeInTheDocument();
     expect(within(modeRow).queryByText(/Round/i)).not.toBeInTheDocument();
+    const tailBtnDefault = within(modeRow).getByRole("button", { name: "Tail mode: Manual" });
+    expect(tailBtnDefault).toBeInTheDocument();
+    expect(tailBtnDefault).toHaveTextContent(""); // Manual displays tail icon only
 
-    // Control row: Restart, 00:00 (no "Time"), 0/5 (no "Pigs"), Tail-mode dropdown
+    // Control row: Restart (left), 0/5 centered (no "Pigs"), 00:00 right-aligned (no "Time")
     const controlRow = screen.getByLabelText("Pandhidoku controls");
-    expect(within(controlRow).getByRole("button", { name: "Restart" })).toBeInTheDocument();
-    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
-    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
-    expect(
-      within(controlRow).getByRole("button", { name: "Tail mode: Automatic" }),
-    ).toBeInTheDocument();
+    const restartBtn = within(controlRow).getByRole("button", { name: "Restart" });
+    const pigCountEl = screen.getByTestId("pandhidoku-pig-count");
+    const timerEl = screen.getByTestId("pandhidoku-timer");
+    expect(restartBtn).toHaveClass("justify-self-start");
+    expect(pigCountEl).toHaveClass("justify-self-center");
+    expect(pigCountEl).toHaveTextContent("0/5");
+    expect(timerEl).toHaveClass("justify-self-end");
+    expect(timerEl).toHaveTextContent("00:00");
 
     // Prohibited old text & buttons absent
     expect(container.textContent).not.toMatch(/\bPigs\b/);
@@ -228,15 +247,17 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
       screen.getByText("Tap to mark a tail · Long press to place a pig · Double tap to clear"),
     ).toBeInTheDocument();
 
-    // Standardized palette colors applied in exact order with white region boundaries and zero row/col highlights
+    // Standardized palette colors applied in exact order with white region boundaries, 8x default opacity, and zero row/col highlights
+    const gridEl = document.querySelector('[role="grid"]')!;
+    expect(gridEl).toHaveClass("border-2", "border-white");
+    expect(gridEl).toHaveAttribute("data-opacity-level", "8x");
+
     const firstCell = getBoardCell(0, 0);
     expect(firstCell).toHaveAttribute("data-region", "0");
     expect(firstCell).toHaveAttribute("data-region-color", PANDHIDOKU_REGION_COLORS[0]!.hex);
     expect(firstCell).toHaveAttribute("data-region-color-name", "Red");
-    expect(firstCell.style.backgroundColor).toBeTruthy();
-
-    const gridEl = document.querySelector('[role="grid"]');
-    expect(gridEl).toHaveClass("border-2", "border-white");
+    const initialBg = firstCell.style.backgroundColor;
+    expect(initialBg).toBeTruthy();
 
     // Selecting a cell applies pink selected ring and NEVER applies row/column highlight attributes or overlays
     const sol0 = fixedLevel1.solution[0]!;
@@ -255,22 +276,39 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     });
     expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
 
-    // Long press places a pig (and does NOT also mark a tail); starts timer
+    // Long press places a pig (with ~25% thicker outline strokes, without leaving a tail); starts timer
     longPressCell(sol0.row, sol0.col);
     expect(targetCell).toHaveAttribute("data-has-pig", "true");
     expect(targetCell).toHaveAttribute("data-has-tail", "false");
+    expect(targetCell.querySelector('circle[stroke-width="3"]')).not.toBeNull();
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    // Changing region opacity via Info popup updates board opacity immediately without altering pigs or puzzle
+    fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
+    fireEvent.change(screen.getByLabelText("Region color opacity"), { target: { value: "5x" } });
+    expect(gridEl).toHaveAttribute("data-opacity-level", "5x");
+    expect(firstCell.style.backgroundColor).not.toBe(initialBg);
+    expect(targetCell).toHaveAttribute("data-has-pig", "true");
+    fireEvent.change(screen.getByLabelText("Region color opacity"), { target: { value: "10x" } });
+    expect(gridEl).toHaveAttribute("data-opacity-level", "10x");
+    fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
 
     // Long pressing an occupied cell does not remove or duplicate the pig
     longPressCell(sol0.row, sol0.col);
     expect(targetCell).toHaveAttribute("data-has-pig", "true");
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
 
-    // Automatic mode calculates logically invalid cells with curled pig-tail SVG (except selected cell itself)
+    // Switch to Automatic tail mode -> shows Auto on trigger and renders ~25% thicker curled pig-tail SVG
+    fireEvent.click(screen.getByRole("button", { name: "Tail mode: Manual" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Automatic" }));
+    expect(within(modeRow).getByRole("button", { name: "Tail mode: Automatic" })).toHaveTextContent(
+      "Auto",
+    );
+
     const rowBlockedCell = getBoardCell(sol0.row, sameRowOtherCol);
     expect(rowBlockedCell).toHaveAttribute("data-has-tail", "true");
     expect(rowBlockedCell).toHaveAttribute("data-tail-kind", "automatic");
-    expect(rowBlockedCell.querySelector("svg")).not.toBeNull();
+    expect(rowBlockedCell.querySelector('path[stroke-width="6.25"]')).not.toBeNull();
 
     // Selecting the blocked cell itself hides the tail marker inside selectedCell
     fireEvent.focus(rowBlockedCell);
@@ -335,12 +373,20 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     });
     expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:05");
 
-    // Switch tail mode to Manual -> preserves placed pig, level, and timer
-    fireEvent.click(screen.getByRole("button", { name: "Tail mode: Automatic" }));
-    expect(screen.getByRole("menuitemradio", { name: "Automatic" })).toHaveAttribute(
+    // Default mode is Manual (icon-only trigger) -> preserves placed pig, level, and timer across mode switches
+    const manualBtn = screen.getByRole("button", { name: "Tail mode: Manual" });
+    expect(manualBtn).toHaveTextContent("");
+    fireEvent.click(manualBtn);
+    expect(screen.getByRole("menuitemradio", { name: "Manual" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Automatic" }));
+    expect(screen.getByRole("button", { name: "Tail mode: Automatic" })).toHaveTextContent("Auto");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:05");
+
+    fireEvent.click(screen.getByRole("button", { name: "Tail mode: Automatic" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Manual" }));
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
     expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:05");
@@ -402,11 +448,12 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
       doubleTapCell(holdRow, holdCol);
     }
 
-    // Add manual tail, then switch to I'm Pro -> clears/hides tails while keeping pigs
+    // Add manual tail, then switch to I'm Pro (shows Pro on button) -> clears/hides tails while keeping pigs
     singleTapCell(noteRow, noteCol);
     expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "true");
     fireEvent.click(screen.getByRole("button", { name: "Tail mode: Manual" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "I'm Pro" }));
+    expect(screen.getByRole("button", { name: "Tail mode: I'm Pro" })).toHaveTextContent("Pro");
     expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("2/5");
 
@@ -464,10 +511,8 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(container.textContent).not.toMatch(/Ascending Levels/i);
 
     const modeRow = screen.getByLabelText("Pandhidoku mode and progress");
-    expect((within(modeRow).getByLabelText("Gameplay mode") as HTMLSelectElement).value).toBe(
-      "random",
-    );
-    expect(within(modeRow).getByText("Random", { selector: "span" })).toBeInTheDocument();
+    expect(within(modeRow).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(modeRow).getByText("Random")).toBeInTheDocument();
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
     expect(document.querySelectorAll("button[data-row][data-col]")).toHaveLength(121);
     expect(getBoardCell(0, 0)).toHaveClass("aspect-square", "w-full");
@@ -503,8 +548,9 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(puzzlesBySize.get(11)).toHaveLength(2);
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
 
-    // Switching back to Levels confirms Level 1 / 49 remained untouched
-    fireEvent.change(screen.getByLabelText("Gameplay mode"), { target: { value: "ascending" } });
+    // Returning to Modes and entering Levels confirms Level 1 / 49 remained untouched
+    fireEvent.click(screen.getByRole("button", { name: "Modes" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
     expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
   });
 

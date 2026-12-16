@@ -3,12 +3,17 @@
 import * as React from "react";
 import { PigMascot } from "@/components/fyugos/pandhidoku/PigMascot";
 import { PigTailMark } from "@/components/fyugos/pandhidoku/PigTailMark";
-import { getRegionColorToken } from "@/lib/fyugos/pandhidoku/config";
+import {
+  PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
+  getRegionColorToken,
+  getRegionFillColor,
+} from "@/lib/fyugos/pandhidoku/config";
 import { computeAutomaticTailCells } from "@/lib/fyugos/pandhidoku/gameplay";
 import type {
   CellCoord,
   PandhidokuBoardStatus,
   PandhidokuGridSize,
+  PandhidokuOpacityLevel,
   PandhidokuTailMode,
 } from "@/lib/fyugos/pandhidoku/types";
 import { cn } from "@/lib/utils";
@@ -22,6 +27,7 @@ export interface PandhidokuBoardProps {
   placements: readonly CellCoord[];
   manualTails: readonly CellCoord[];
   tailMode: PandhidokuTailMode;
+  opacityLevel?: PandhidokuOpacityLevel;
   selectedCell: CellCoord | null;
   status: PandhidokuBoardStatus;
   interactionLocked?: boolean;
@@ -56,6 +62,7 @@ export function PandhidokuBoard({
   placements,
   manualTails,
   tailMode,
+  opacityLevel = PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
   selectedCell,
   status,
   interactionLocked = false,
@@ -290,6 +297,7 @@ export function PandhidokuBoard({
       <div
         role="grid"
         aria-label={`${size} by ${size} Pandhidoku grid`}
+        data-opacity-level={opacityLevel}
         className="grid w-full overflow-hidden rounded-[calc(var(--radius)-2px)] border-2 border-white bg-neutral-950"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
       >
@@ -298,6 +306,7 @@ export function PandhidokuBoard({
             const cellKey = `${row}:${col}`;
             const hasPig = placedSet.has(cellKey);
             const colorToken = getRegionColorToken(regionId);
+            const cellFillColor = getRegionFillColor(regionId, opacityLevel);
 
             const isSelected =
               selectedCell !== null && selectedCell.row === row && selectedCell.col === col;
@@ -349,7 +358,7 @@ export function PandhidokuBoard({
                 data-selected={isSelected ? "true" : "false"}
                 aria-label={`Row ${row + 1}, Column ${col + 1}, Region ${regionId + 1} (${colorToken.name}): ${cellStateText}`}
                 style={{
-                  backgroundColor: colorToken.fillColor,
+                  backgroundColor: cellFillColor,
                   WebkitTouchCallout: "none",
                 }}
                 className={cn(

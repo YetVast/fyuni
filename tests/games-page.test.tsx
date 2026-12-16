@@ -13,7 +13,12 @@ describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
     expect(screen.getByText("9 / 9")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: "Categories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Featured Only/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Go as izuzu/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Go as izuzu/i })).not.toBeInTheDocument();
+    expect(screen.getByAltText(/code-breaking slot machine/i)).toHaveAttribute(
+      "src",
+      "/images/fyugos/1s2d.jpg",
+    );
     expect(container.textContent).not.toMatch(/FYUniverse/i);
     expect(container.textContent).not.toMatch(/\b(game|games)\b/i);
 

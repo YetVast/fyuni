@@ -519,8 +519,8 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
     expect(getRegionColorToken(puzzle.regions[0]![0]!).hex).toBe("#EF4444");
   });
 
-  it("manages Automatic, Manual, and I'm Pro tail modes without leaking solution or modifying puzzle state", () => {
-    expect(PANDHIDOKU_DEFAULT_TAIL_MODE).toBe("automatic");
+  it("manages Manual (default), Automatic, and I'm Pro tail modes without leaking solution or modifying puzzle state", () => {
+    expect(PANDHIDOKU_DEFAULT_TAIL_MODE).toBe("manual");
     expect(PANDHIDOKU_TAIL_MODE_OPTIONS.map((opt) => opt.label)).toEqual([
       "Automatic",
       "Manual",
@@ -553,9 +553,12 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
         generateRandom: () => puzzle,
       },
     );
+    expect(state.tailMode).toBe("manual");
 
-    // Place a pig, switch to Manual, mark a manual tail, then switch to I'm Pro
+    // Place a pig, switch to Automatic, then back to Manual -> preserves pig and timer
     state = pandhidokuReducer(state, { type: "place-pig", row: sol0.row, col: sol0.col });
+    state = pandhidokuReducer(state, { type: "set-tail-mode", tailMode: "automatic" });
+    expect(state.tailMode).toBe("automatic");
     state = pandhidokuReducer(state, { type: "set-tail-mode", tailMode: "manual" });
     expect(state.activePuzzle!.placements).toEqual([sol0]);
     expect(state.activePuzzle!.hasStartedTimer).toBe(true);

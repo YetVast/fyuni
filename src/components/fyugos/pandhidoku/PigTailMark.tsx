@@ -21,11 +21,11 @@ export function PigTailMark({ className, label }: PigTailMarkProps) {
       aria-label={label}
       className={cn("select-none", className)}
     >
-      {/* Outer high-contrast stroke for legibility against Pink, Red, Yellow, White, and Black cells */}
+      {/* Outer high-contrast stroke (~25% thicker) for legibility across all 11 region colors */}
       <path
         d="M6.5 22.5C11.2 22.8 14.5 20.4 15.8 17C17.2 13.4 15.5 9.8 12.6 10C10.1 10.2 9.4 13.2 11.4 14.8C13.6 16.6 18.2 16 21.2 13C23.2 11 24.5 8.8 25.5 7.5"
-        stroke="#500724"
-        strokeWidth="5"
+        stroke="#1A0512"
+        strokeWidth="6.25"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -38,7 +38,7 @@ export function PigTailMark({ className, label }: PigTailMarkProps) {
         strokeLinejoin="round"
       />
       {/* Highlight tip */}
-      <circle cx="25.5" cy="7.5" r="1.4" fill="#FDF2F8" stroke="#500724" strokeWidth="1" />
+      <circle cx="25.5" cy="7.5" r="1.4" fill="#FDF2F8" stroke="#1A0512" strokeWidth="1.25" />
     </svg>
   );
 }

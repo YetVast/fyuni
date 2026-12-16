@@ -30,8 +30,10 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
   it("renders standardized centered title row, far-right Info popover, mode selection, and Go gate without Exit/izuzu controls", () => {
     render(<UltimateTicTacToePage />);
 
+    // Standardized YVS yellow centered title row
     const heading = screen.getByRole("heading", { level: 1, name: "Ultimate Tic-Tac-Toe" });
     expect(heading).toBeInTheDocument();
+    expect(heading).toHaveClass("text-yetvast-yellow");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("The Ultimate Strategy Challenge")).toBeInTheDocument();
 
@@ -69,21 +71,42 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
 
     render(<UltimateTicTacToeConsole aiDelayMs={200} />);
 
-    // Start in 1 Fyudee mode
+    // Start in 1 Fyudee mode (skips name-entry popup)
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
-    expect(screen.getByText("Mode: 1 Fyudee")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Meet the Fyudees" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mode:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mark\s*[XO]/i)).not.toBeInTheDocument();
     expect(screen.getByText("You (Fyudee)")).toBeInTheDocument();
+    expect(screen.getByText("Fyudee X")).toBeInTheDocument();
     expect(screen.getByText("Computer (Second Fyudee)")).toBeInTheDocument();
-    expect(screen.getByText("Turn: You (Fyudee) (X)")).toBeInTheDocument();
+    expect(screen.getByText("Fyudee O")).toBeInTheDocument();
+
+    const turnIndicator = screen.getByTestId("uttt-turn-indicator");
+    expect(turnIndicator).toHaveTextContent("You (Fyudee) — Fyudee X's Turn");
+    const cardsContainer = document.querySelector('[data-player-card="O"]')!;
+    const destinationEl = screen.getByTestId("uttt-destination-instruction");
+    const macroRegion = screen.getByLabelText("Ultimate Tic-Tac-Toe 3 by 3 macro board");
+
+    // Verify visual order: identity cards -> current turn indicator -> destination instruction -> macro board
+    expect(
+      cardsContainer.compareDocumentPosition(turnIndicator) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      turnIndicator.compareDocumentPosition(destinationEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      destinationEl.compareDocumentPosition(macroRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // Macro board uses responsive grid & square cell layout without horizontal overflow
-    const macroRegion = screen.getByLabelText("Ultimate Tic-Tac-Toe 3 by 3 macro board");
     expect(macroRegion).toHaveClass("grid", "w-full", "grid-cols-3");
     expect(getCell(0, 0)).toHaveClass("aspect-square", "w-full");
 
     // Human X plays board 0, cell 2 -> forces board 2, triggers AI thinking
     fireEvent.click(getCell(0, 2));
-    expect(screen.getByText("Computer is thinking (O)...")).toBeInTheDocument();
+    expect(
+      screen.getByText("Computer (Second Fyudee) is thinking — Fyudee O's Turn"),
+    ).toBeInTheDocument();
     expect(getCell(2, 0)).toBeDisabled(); // Locked while AI thinks
 
     act(() => {
@@ -93,7 +116,9 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
     expect(aiSpy).toHaveBeenCalledTimes(1);
     // AI played (2, 4) -> forces board 4 for human X
     expect(getCell(2, 4)).toHaveAttribute("aria-label", expect.stringContaining(": O"));
-    expect(screen.getByText("Turn: You (Fyudee) (X)")).toBeInTheDocument();
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent(
+      "You (Fyudee) — Fyudee X's Turn",
+    );
     expect(document.querySelector('[data-board-index="4"]')).toHaveAttribute(
       "data-board-forced",
       "true",
@@ -103,7 +128,9 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
 
     // Human plays board 4, cell 3 -> pending AI timer starts; Restart -> Confirm cancels stale AI turn
     fireEvent.click(getCell(4, 3));
-    expect(screen.getByText("Computer is thinking (O)...")).toBeInTheDocument();
+    expect(
+      screen.getByText("Computer (Second Fyudee) is thinking — Fyudee O's Turn"),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
@@ -115,76 +142,94 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
 
     // Old AI calculation must not mutate reset board; mode stays 1 Fyudee
     expect(aiSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Mode: 1 Fyudee")).toBeInTheDocument();
-    expect(screen.getByText("Turn: You (Fyudee) (X)")).toBeInTheDocument();
+    expect(screen.queryByText(/Mode:/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent(
+      "You (Fyudee) — Fyudee X's Turn",
+    );
     expect(getCell(0, 2)).toHaveAttribute("aria-label", expect.stringContaining(": Empty"));
     expect(getCell(4, 3)).toHaveAttribute("aria-label", expect.stringContaining(": Empty"));
   });
 
-  it("supports 2 Fyudees local play with strict alternation, forced-board routing, win panel, and New Match", () => {
+  it("requires Meet the Fyudees name validation in 2 Fyudees mode, displays custom names in cards/turns/win, and supports Back", () => {
     render(<UltimateTicTacToeConsole />);
 
     fireEvent.click(screen.getByRole("radio", { name: /2 Fyudees/i }));
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
 
-    expect(screen.getByText("Mode: 2 Fyudees")).toBeInTheDocument();
-    expect(screen.getByText("Fyudee 1")).toBeInTheDocument();
-    expect(screen.getByText("Fyudee 2")).toBeInTheDocument();
-    expect(screen.getByText("Turn: Fyudee 1 (X)")).toBeInTheDocument();
+    // Popup opens before match starts
+    expect(screen.getByRole("heading", { name: "Meet the Fyudees" })).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Ultimate Tic-Tac-Toe 3 by 3 macro board"),
+    ).not.toBeInTheDocument();
 
-    // X wins boards 0, 1, 2 (top macro row) through forced-board routing
-    // 1. X (0, 0) -> forces board 0
+    // Back returns to mode selection without starting
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("heading", { name: "Meet the Fyudees" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Ultimate Tic-Tac-Toe 3 by 3 macro board"),
+    ).not.toBeInTheDocument();
+
+    // Reopen and validate empty, max-length, and duplicate names
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    const f1Input = screen.getByLabelText(/Fyudee 1 Name/i);
+    const f2Input = screen.getByLabelText(/Fyudee 2 Name/i);
+
+    fireEvent.change(f1Input, { target: { value: "   " } });
+    fireEvent.change(f2Input, { target: { value: "Maya" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Match" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/enter names for both/i);
+
+    fireEvent.change(f1Input, { target: { value: "A".repeat(25) } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Match" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/24 characters or fewer/i);
+
+    fireEvent.change(f1Input, { target: { value: "  Maya  " } });
+    fireEvent.change(f2Input, { target: { value: "maya" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Match" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/two distinct names/i);
+
+    // Valid trimmed names start the match and assign Fyudee 1 -> X, Fyudee 2 -> O
+    fireEvent.change(f1Input, { target: { value: "  Aria  " } });
+    fireEvent.change(f2Input, { target: { value: "  Milo  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Match" }));
+
+    expect(screen.queryByRole("heading", { name: "Meet the Fyudees" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mode:/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Aria")).toBeInTheDocument();
+    expect(screen.getByText("Milo")).toBeInTheDocument();
+    expect(screen.getByText("Fyudee X")).toBeInTheDocument();
+    expect(screen.getByText("Fyudee O")).toBeInTheDocument();
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent("Aria — Fyudee X's Turn");
+
+    // 1. X (0, 0) -> switches turn to Milo (Fyudee O)
     fireEvent.click(getCell(0, 0));
-    expect(screen.getByText("Turn: Fyudee 2 (O)")).toBeInTheDocument();
-    // 2. O (0, 3) -> forces board 3
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent("Milo — Fyudee O's Turn");
+    // 2. O (0, 3) -> back to Aria (Fyudee X)
     fireEvent.click(getCell(0, 3));
-    expect(screen.getByText("Turn: Fyudee 1 (X)")).toBeInTheDocument();
-    // 3. X (3, 0) -> forces board 0
-    fireEvent.click(getCell(3, 0));
-    // 4. O (0, 4) -> forces board 4
-    fireEvent.click(getCell(0, 4));
-    // 5. X (4, 0) -> forces board 0
-    fireEvent.click(getCell(4, 0));
-    // 6. O (0, 5) -> forces board 5
-    fireEvent.click(getCell(0, 5));
-    // 7. X (5, 0) -> forces board 0
-    fireEvent.click(getCell(5, 0));
-    // 8. O (0, 6) -> forces board 6
-    fireEvent.click(getCell(0, 6));
-    // 9. X (6, 0) -> forces board 0
-    fireEvent.click(getCell(6, 0));
-    // 10. O (0, 7) -> forces board 7
-    fireEvent.click(getCell(0, 7));
-    // 11. X (7, 0) -> forces board 0
-    fireEvent.click(getCell(7, 0));
-    // 12. O (0, 8) -> forces board 8
-    fireEvent.click(getCell(0, 8));
-    // 13. X (8, 0) -> forces board 0
-    fireEvent.click(getCell(8, 0));
-    // Wait: board 0 has O at 3,4,5 (O won board 0!). Let's instead play cleanly to win 0,1,2 for X!
-    // Let's reset and play deterministic sequence where X wins boards 0, 1, 2:
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent("Aria — Fyudee X's Turn");
+
+    // Reset and play deterministic sequence where Aria (X) wins boards 0, 1, 2
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     const moves: Array<[number, number]> = [
-      // Win board 0 for X (cells 0,1,2) while O plays in boards 1, 2, 3 without winning
-      [0, 1], // X -> forces 1
-      [1, 0], // O -> forces 0
-      [0, 2], // X -> forces 2
-      [2, 0], // O -> forces 0
-      [0, 0], // X wins board 0! cell 0 -> destination board 0 is won -> O gets FREE CHOICE!
-      [6, 1], // O -> forces 1
-      [1, 3], // X -> forces 3
-      [3, 1], // O -> forces 1
-      [1, 4], // X -> forces 4
-      [4, 1], // O -> forces 1
-      [1, 5], // X wins board 1 (3,4,5)! -> forces 5
-      [5, 2], // O -> forces 2
-      [2, 6], // X -> forces 6
-      [6, 2], // O -> forces 2
-      [2, 7], // X -> forces 7
-      [7, 2], // O -> forces 2
-      [2, 8], // X wins board 2 (6,7,8) and wins macro top row [0,1,2]!
+      [0, 1],
+      [1, 0],
+      [0, 2],
+      [2, 0],
+      [0, 0],
+      [6, 1],
+      [1, 3],
+      [3, 1],
+      [1, 4],
+      [4, 1],
+      [1, 5],
+      [5, 2],
+      [2, 6],
+      [6, 2],
+      [2, 7],
+      [7, 2],
+      [2, 8],
     ];
 
     for (const [b, c] of moves) {
@@ -192,8 +237,9 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
     }
 
     expect(screen.getByText("Match Won!")).toBeInTheDocument();
-    expect(screen.getByText("Winner: Fyudee 1")).toBeInTheDocument();
-    expect(screen.getByText("Mark: X")).toBeInTheDocument();
+    expect(screen.getByText("Winner: Aria")).toBeInTheDocument();
+    expect(screen.getAllByText("Fyudee X").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Mark\s*[XO]/i)).not.toBeInTheDocument();
     expect(document.querySelector('[data-board-index="0"]')).toHaveAttribute(
       "data-board-status",
       "won-x",
@@ -202,11 +248,10 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
     // All cells are disabled after match completion
     expect(getCell(8, 8)).toBeDisabled();
 
-    // New Match resets cleanly and preserves 2 Fyudees mode
+    // New Match resets cleanly and preserves 2 Fyudees mode + names
     fireEvent.click(screen.getByRole("button", { name: "New Match" }));
     expect(screen.queryByText("Match Won!")).not.toBeInTheDocument();
-    expect(screen.getByText("Mode: 2 Fyudees")).toBeInTheDocument();
-    expect(screen.getByText("Turn: Fyudee 1 (X)")).toBeInTheDocument();
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent("Aria — Fyudee X's Turn");
     expect(getCell(0, 0)).not.toBeDisabled();
   });
 
@@ -256,14 +301,19 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New Match" }));
     expect(screen.queryByText("Match Draw!")).not.toBeInTheDocument();
-    expect(screen.getByText("Mode: 2 Fyudees")).toBeInTheDocument();
-    expect(screen.getByText("Turn: Fyudee 1 (X)")).toBeInTheDocument();
+    expect(screen.queryByText(/Mode:/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("uttt-turn-indicator")).toHaveTextContent(
+      "Fyudee 1 — Fyudee X's Turn",
+    );
   });
 
   it("requests confirmation before switching modes during an active match and preserves progress on Cancel", () => {
     render(<UltimateTicTacToeConsole />);
     fireEvent.click(screen.getByRole("radio", { name: /2 Fyudees/i }));
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    fireEvent.change(screen.getByLabelText(/Fyudee 1 Name/i), { target: { value: "Zoe" } });
+    fireEvent.change(screen.getByLabelText(/Fyudee 2 Name/i), { target: { value: "Kai" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Match" }));
 
     fireEvent.click(getCell(4, 4));
     const modeSelect = screen.getByLabelText("Playing mode") as HTMLSelectElement;

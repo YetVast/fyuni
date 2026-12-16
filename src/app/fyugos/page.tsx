@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { FyugoExplorer } from "@/components/games/FyugoExplorer";
-import { IzuzuEntryCard } from "@/components/guest/IzuzuEntryCard";
 import { Badge } from "@/components/ui/badge";
 import { getAllFyugos } from "@/data/fyugos";
 
@@ -47,8 +46,6 @@ export default function ExploreFyugosPage() {
             ready for instant izuzu sessions.
           </p>
         </div>
-
-        <IzuzuEntryCard compact className="mt-6" />
 
         <div className="mt-8">
           <FyugoExplorer fyugos={allFyugos} />
