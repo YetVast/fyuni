@@ -10,7 +10,7 @@ export const metadata: Metadata = pandhidokuFyugo
   : {
       title: "Pandhidoku — The Pig Logic Puzzle",
       description:
-        "Play Pandhidoku — The Pig Logic Puzzle on FYUni. Place pigs across rows, columns, and irregular coloured regions without touching across 49 ascending levels or random grids.",
+        "Play Pandhidoku — The Pig Logic Puzzle on FYUni. Place pigs across rows, columns, and irregular coloured regions without touching across 49 Levels or Random mode.",
     };
 
 export default function PandhidokuPage() {

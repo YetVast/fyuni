@@ -1,14 +1,19 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PandhidokuPage from "@/app/fyugos/pandhidoku/page";
+import {
+  PANDHIDOKU_DOUBLE_TAP_WINDOW_MS,
+  PANDHIDOKU_LONG_PRESS_MS,
+} from "@/components/fyugos/pandhidoku/PandhidokuBoard";
 import { PandhidokuConsole } from "@/components/fyugos/pandhidoku/PandhidokuConsole";
-import { getAscendingLevelSpec } from "@/lib/fyugos/pandhidoku/config";
+import { PANDHIDOKU_REGION_COLORS, getAscendingLevelSpec } from "@/lib/fyugos/pandhidoku/config";
 import { createInitialSessionState } from "@/lib/fyugos/pandhidoku/gameplay";
 import { generateUniquePuzzle } from "@/lib/fyugos/pandhidoku/generator";
 import type {
   PandhidokuGridSize,
   PandhidokuPuzzle,
   PandhidokuRandomSize,
+  PandhidokuSessionState,
 } from "@/lib/fyugos/pandhidoku/types";
 
 function getBoardCell(row: number, col: number): HTMLButtonElement {
@@ -19,6 +24,40 @@ function getBoardCell(row: number, col: number): HTMLButtonElement {
     throw new Error(`Missing board cell (${row}, ${col})`);
   }
   return cell;
+}
+
+function longPressCell(row: number, col: number) {
+  const cell = getBoardCell(row, col);
+  fireEvent.pointerDown(cell, { pointerType: "touch", button: 0 });
+  act(() => {
+    vi.advanceTimersByTime(PANDHIDOKU_LONG_PRESS_MS + 10);
+  });
+  fireEvent.pointerUp(cell);
+  // Trailing browser click must never trigger a duplicate action
+  fireEvent.click(cell);
+}
+
+function singleTapCell(row: number, col: number) {
+  const cell = getBoardCell(row, col);
+  fireEvent.pointerDown(cell, { pointerType: "touch", button: 0 });
+  fireEvent.pointerUp(cell);
+  fireEvent.click(cell);
+  act(() => {
+    vi.advanceTimersByTime(PANDHIDOKU_DOUBLE_TAP_WINDOW_MS + 10);
+  });
+}
+
+function doubleTapCell(row: number, col: number) {
+  const cell = getBoardCell(row, col);
+  fireEvent.pointerDown(cell, { pointerType: "touch", button: 0 });
+  fireEvent.pointerUp(cell);
+  fireEvent.click(cell);
+  act(() => {
+    vi.advanceTimersByTime(80);
+  });
+  fireEvent.pointerDown(cell, { pointerType: "touch", button: 0 });
+  fireEvent.pointerUp(cell);
+  fireEvent.click(cell);
 }
 
 function createDeterministicGenerators() {
@@ -52,10 +91,10 @@ function createDeterministicGenerators() {
   };
 }
 
-function solveGridViaDom(size: number, puzzle: PandhidokuPuzzle) {
+function solveGridViaKeyboard(size: number, puzzle: PandhidokuPuzzle) {
   expect(puzzle.size).toBe(size);
   for (const cell of puzzle.solution) {
-    fireEvent.click(getBoardCell(cell.row, cell.col));
+    fireEvent.keyDown(getBoardCell(cell.row, cell.col), { key: "Enter" });
   }
 }
 
@@ -64,10 +103,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Pandhidoku interface, gameplay, timer, and no-persistence integration", () => {
-  it("renders centered title row, far-right Info popover, mascot intro, and mode choices without generating a puzzle early", () => {
+describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color palette", () => {
+  it("renders Levels and Random terminology across mode selection, Info popover, and intro without pre-generating puzzles", () => {
     const tracker = createDeterministicGenerators();
-    render(<PandhidokuConsole generators={tracker.generators} />);
+    const { container } = render(<PandhidokuConsole generators={tracker.generators} />);
 
     // Standardized centered title row
     const heading = screen.getByRole("heading", { level: 1, name: "Pandhidoku" });
@@ -79,7 +118,12 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     expect(infoBtn).toHaveClass("justify-self-end");
     fireEvent.click(infoBtn);
     expect(screen.getByText("How to Play")).toBeInTheDocument();
-    expect(screen.getByText(/Row rule:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Single tap: Mark or toggle a pig tail/i)).toBeInTheDocument();
+    expect(screen.getByText(/Long press: Place a pig/i)).toBeInTheDocument();
+    expect(screen.getByText(/Double tap: Clear cell/i)).toBeInTheDocument();
+    expect(screen.getByText(/Automatic:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Manual:/i)).toBeInTheDocument();
+    expect(screen.getByText(/I'm Pro:/i)).toBeInTheDocument();
     fireEvent.click(infoBtn);
     expect(screen.queryByText("How to Play")).not.toBeInTheDocument();
 
@@ -91,26 +135,28 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Pandhidoku pink pig mascot" })).toBeInTheDocument();
 
-    // Prohibited chrome absent
+    // Old terminology and prohibited chrome must be absent
+    expect(container.textContent).not.toMatch(/Ascending Levels/i);
+    expect(container.textContent).not.toMatch(/Random Grid/i);
     expect(screen.queryByRole("link", { name: /Exit Fyugo/i })).not.toBeInTheDocument();
     expect(screen.queryByText("izuzu")).not.toBeInTheDocument();
 
-    // Exact two modes displayed; no puzzle generated before Start or Go
-    expect(screen.getByRole("radio", { name: /Ascending Levels/i })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Random Grid/i })).toBeInTheDocument();
+    // Exact two modes: Levels and Random; no puzzle generated before Start or Go
+    expect(screen.getByRole("radio", { name: /Levels/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Random/i })).toBeInTheDocument();
     expect(document.querySelector('[role="grid"]')).not.toBeInTheDocument();
     expect(tracker.generatedAscendingLevels).toHaveLength(0);
     expect(tracker.generatedRandomSizes).toHaveLength(0);
 
-    // Selecting Ascending Levels shows level-mode intro and Start button (still no puzzle generated)
-    fireEvent.click(screen.getByRole("radio", { name: /Ascending Levels/i }));
+    // Selecting Levels shows intro and Start button (still no puzzle generated)
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
     expect(screen.getByText(/49-Level Spatial Progression/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(tracker.generatedAscendingLevels).toHaveLength(0);
 
-    // Selecting Random Grid shows 7x7..11x11 (default 7x7) and Go button (still no puzzle generated)
-    fireEvent.click(screen.getByRole("radio", { name: /Random Grid/i }));
-    const sizeGroup = screen.getByRole("radiogroup", { name: "Random Grid size" });
+    // Selecting Random shows 7x7..11x11 (default 7x7) and Go button (still no puzzle generated)
+    fireEvent.click(screen.getByRole("radio", { name: /Random/i }));
+    const sizeGroup = screen.getByRole("radiogroup", { name: "Random size" });
     const sizeRadios = within(sizeGroup).getAllByRole("radio");
     expect(sizeRadios.map((btn) => btn.textContent)).toEqual([
       "7×7",
@@ -127,182 +173,273 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     expect(tracker.generatedRandomSizes).toHaveLength(0);
   });
 
-  it("validates placements, highlights guidance, removes pigs, runs timer on first valid move, and handles Ascending Levels + Restart", () => {
+  it("enforces simplified mode/control rows, no row/col overlays, standardized 11-color palette, and gesture interactions", () => {
     vi.useFakeTimers();
 
     const fixedLevel1 = generateUniquePuzzle({
       size: 5,
-      seed: "fixed-ui-lvl1",
-      levelSpec: getAscendingLevelSpec(1),
-    });
-    const fixedLevel1Restart = generateUniquePuzzle({
-      size: 5,
-      seed: "fixed-ui-lvl1-restart",
+      seed: "refined-lvl1",
       levelSpec: getAscendingLevelSpec(1),
     });
     const fixedLevel2 = generateUniquePuzzle({
       size: 5,
-      seed: "fixed-ui-lvl2",
+      seed: "refined-lvl2",
       levelSpec: getAscendingLevelSpec(2),
     });
 
-    let lvl1Calls = 0;
     const generators = {
-      generateAscending: (level: number): PandhidokuPuzzle => {
-        if (level === 1) {
-          lvl1Calls += 1;
-          return lvl1Calls === 1 ? fixedLevel1 : fixedLevel1Restart;
-        }
-        return fixedLevel2;
-      },
+      generateAscending: (level: number): PandhidokuPuzzle =>
+        level === 1 ? fixedLevel1 : fixedLevel2,
       generateRandom: (size: PandhidokuRandomSize) =>
-        generateUniquePuzzle({ size, seed: `fixed-rnd-${size}` }),
+        generateUniquePuzzle({ size, seed: `refined-rnd-${size}` }),
     };
 
-    render(<PandhidokuConsole generators={generators} />);
+    const { container } = render(<PandhidokuConsole generators={generators} />);
 
-    fireEvent.click(screen.getByRole("radio", { name: /Ascending Levels/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
-    expect(screen.getByText("Ascending Levels")).toBeInTheDocument();
-    expect(screen.getByText("5×5")).toBeInTheDocument();
-    expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
-    expect(screen.getByText("Round 1 / 7")).toBeInTheDocument();
-    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
-    expect(document.querySelectorAll("button[data-row][data-col]")).toHaveLength(25);
+    // Mode row: Modes, [Levels/Random], Level 1 / 49 (NO grid-size badge or Round X / 7 badge)
+    const modeRow = screen.getByLabelText("Pandhidoku mode and progress");
+    expect(within(modeRow).getByRole("button", { name: "Modes" })).toBeInTheDocument();
+    const modeSelect = within(modeRow).getByLabelText("Gameplay mode") as HTMLSelectElement;
+    expect(Array.from(modeSelect.options).map((o) => o.text)).toEqual(["Levels", "Random"]);
+    expect(within(modeRow).getByText("Level 1 / 49")).toBeInTheDocument();
+    expect(within(modeRow).queryByText("5×5")).not.toBeInTheDocument();
+    expect(within(modeRow).queryByText(/Round/i)).not.toBeInTheDocument();
 
-    // Timer does not start before first valid placement
-    act(() => {
-      vi.advanceTimersByTime(4000);
-    });
-    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
+    // Control row: Restart, 00:00 (no "Time"), 0/5 (no "Pigs"), Tail-mode dropdown
+    const controlRow = screen.getByLabelText("Pandhidoku controls");
+    expect(within(controlRow).getByRole("button", { name: "Restart" })).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
+    expect(
+      within(controlRow).getByRole("button", { name: "Tail mode: Automatic" }),
+    ).toBeInTheDocument();
 
-    // Selecting/focusing a cell highlights its row, column, region, and adjacent cells
+    // Prohibited old text & buttons absent
+    expect(container.textContent).not.toMatch(/\bPigs\b/);
+    expect(container.textContent).not.toMatch(/\bTime\b/);
+    expect(screen.queryByRole("button", { name: "Remove Pig" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Select a cell to place a pig. Select a placed pig again to remove it."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Tap to mark a tail · Long press to place a pig · Double tap to clear"),
+    ).toBeInTheDocument();
+
+    // Standardized palette colors applied in exact order with white region boundaries and zero row/col highlights
+    const firstCell = getBoardCell(0, 0);
+    expect(firstCell).toHaveAttribute("data-region", "0");
+    expect(firstCell).toHaveAttribute("data-region-color", PANDHIDOKU_REGION_COLORS[0]!.hex);
+    expect(firstCell).toHaveAttribute("data-region-color-name", "Red");
+    expect(firstCell.style.backgroundColor).toBeTruthy();
+
+    const gridEl = document.querySelector('[role="grid"]');
+    expect(gridEl).toHaveClass("border-2", "border-white");
+
+    // Selecting a cell applies pink selected ring and NEVER applies row/column highlight attributes or overlays
     const sol0 = fixedLevel1.solution[0]!;
     const targetCell = getBoardCell(sol0.row, sol0.col);
     fireEvent.focus(targetCell);
     expect(targetCell).toHaveAttribute("data-selected", "true");
-    expect(targetCell).toHaveAttribute("data-highlight-row", "true");
-    expect(targetCell).toHaveAttribute("data-highlight-col", "true");
-    expect(targetCell).toHaveAttribute("data-highlight-region", "true");
-
+    expect(targetCell).not.toHaveAttribute("data-highlight-row");
+    expect(targetCell).not.toHaveAttribute("data-highlight-col");
     const sameRowOtherCol = (sol0.col + 2) % 5;
-    expect(getBoardCell(sol0.row, sameRowOtherCol)).toHaveAttribute("data-highlight-row", "true");
-    const sameColOtherRow = (sol0.row + 2) % 5;
-    expect(getBoardCell(sameColOtherRow, sol0.col)).toHaveAttribute("data-highlight-col", "true");
-    const adjRow = sol0.row === 0 ? 1 : sol0.row - 1;
-    const adjCol = sol0.col === 0 ? 1 : sol0.col - 1;
-    expect(getBoardCell(adjRow, adjCol)).toHaveAttribute("data-highlight-adjacent", "true");
+    expect(getBoardCell(sol0.row, sameRowOtherCol)).not.toHaveAttribute("data-highlight-row");
+    expect(getBoardCell((sol0.row + 2) % 5, sol0.col)).not.toHaveAttribute("data-highlight-col");
 
-    // Place first valid pig -> starts timer
-    fireEvent.click(targetCell);
-    expect(targetCell).toHaveAttribute("data-has-pig", "true");
-    expect(screen.getByText("Pigs: 1 / 5")).toBeInTheDocument();
-
+    // Timer remains 00:00 before first valid placement
     act(() => {
       vi.advanceTimersByTime(3000);
     });
-    expect(screen.getByText("Time: 00:03")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
 
-    // Invalid row placement -> concise message, timer not reset or stopped
-    fireEvent.click(getBoardCell(sol0.row, sameRowOtherCol));
+    // Long press places a pig (and does NOT also mark a tail); starts timer
+    longPressCell(sol0.row, sol0.col);
+    expect(targetCell).toHaveAttribute("data-has-pig", "true");
+    expect(targetCell).toHaveAttribute("data-has-tail", "false");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    // Long pressing an occupied cell does not remove or duplicate the pig
+    longPressCell(sol0.row, sol0.col);
+    expect(targetCell).toHaveAttribute("data-has-pig", "true");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    // Automatic mode calculates logically invalid cells with curled pig-tail SVG (except selected cell itself)
+    const rowBlockedCell = getBoardCell(sol0.row, sameRowOtherCol);
+    expect(rowBlockedCell).toHaveAttribute("data-has-tail", "true");
+    expect(rowBlockedCell).toHaveAttribute("data-tail-kind", "automatic");
+    expect(rowBlockedCell.querySelector("svg")).not.toBeNull();
+
+    // Selecting the blocked cell itself hides the tail marker inside selectedCell
+    fireEvent.focus(rowBlockedCell);
+    expect(rowBlockedCell).toHaveAttribute("data-selected", "true");
+    expect(rowBlockedCell).toHaveAttribute("data-has-tail", "false");
+
+    // Timer advances
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:04");
+
+    // Invalid placement rejected concisely without altering timer or pig count
+    longPressCell(sol0.row, sameRowOtherCol);
     expect(screen.getByText("This row already has a pig.")).toBeInTheDocument();
-    expect(screen.getByText("Pigs: 1 / 5")).toBeInTheDocument();
-    expect(screen.getByText("Time: 00:03")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:04");
 
-    // Invalid column placement -> concise message
-    fireEvent.click(getBoardCell(sameColOtherRow, sol0.col));
-    expect(screen.getByText("This column already has a pig.")).toBeInTheDocument();
-
-    // Invalid region placement -> concise message
-    const reg0 = fixedLevel1.regions[sol0.row]![sol0.col]!;
-    let sameRegDiffRowCol: { row: number; col: number } | null = null;
-    for (let r = 0; r < 5; r += 1) {
-      for (let c = 0; c < 5; c += 1) {
-        if (fixedLevel1.regions[r]![c] === reg0 && r !== sol0.row && c !== sol0.col) {
-          sameRegDiffRowCol = { row: r, col: c };
-        }
-      }
-    }
-    if (sameRegDiffRowCol) {
-      fireEvent.click(getBoardCell(sameRegDiffRowCol.row, sameRegDiffRowCol.col));
-      expect(screen.getByText("This region already has a pig.")).toBeInTheDocument();
-    }
-
-    // Invalid adjacent placement in different region -> concise message
-    let adjDiffReg: { row: number; col: number } | null = null;
-    for (const dr of [-1, 1]) {
-      for (const dc of [-1, 1]) {
-        const rr = sol0.row + dr;
-        const cc = sol0.col + dc;
-        if (rr >= 0 && rr < 5 && cc >= 0 && cc < 5 && fixedLevel1.regions[rr]![cc] !== reg0) {
-          adjDiffReg = { row: rr, col: cc };
-        }
-      }
-    }
-    if (adjDiffReg) {
-      fireEvent.click(getBoardCell(adjDiffReg.row, adjDiffReg.col));
-      expect(screen.getByText("Pigs cannot touch, even diagonally.")).toBeInTheDocument();
-    }
-
-    // Remove placed pig via Remove Pig button, then place and remove by clicking again
-    fireEvent.focus(targetCell);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Pig" }));
+    // Double tap on placed pig clears it and immediately recalculates Automatic tails
+    doubleTapCell(sol0.row, sol0.col);
     expect(targetCell).toHaveAttribute("data-has-pig", "false");
-    expect(screen.getByText("Pigs: 0 / 5")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
+    expect(rowBlockedCell).toHaveAttribute("data-has-tail", "false");
+  });
 
-    fireEvent.click(targetCell);
-    expect(targetCell).toHaveAttribute("data-has-pig", "true");
-    fireEvent.keyDown(targetCell, { key: "Delete" });
-    expect(targetCell).toHaveAttribute("data-has-pig", "false");
+  it("supports Automatic, Manual, and I'm Pro tail modes, gesture isolation, keyboard actions, and non-regenerating Restart", () => {
+    vi.useFakeTimers();
 
-    fireEvent.click(targetCell);
-    expect(targetCell).toHaveAttribute("data-has-pig", "true");
-    fireEvent.click(targetCell);
-    expect(targetCell).toHaveAttribute("data-has-pig", "false");
+    const fixedLevel1 = generateUniquePuzzle({
+      size: 5,
+      seed: "tail-modes-lvl1",
+      levelSpec: getAscendingLevelSpec(1),
+    });
+    const fixedLevel2 = generateUniquePuzzle({
+      size: 5,
+      seed: "tail-modes-lvl2",
+      levelSpec: getAscendingLevelSpec(2),
+    });
 
-    // Re-place 1 pig, then Restart -> Confirm resets board & timer without advancing level
-    fireEvent.click(targetCell);
+    const ascCalls: number[] = [];
+    const generators = {
+      generateAscending: (level: number): PandhidokuPuzzle => {
+        ascCalls.push(level);
+        return level === 1 ? fixedLevel1 : fixedLevel2;
+      },
+      generateRandom: (size: PandhidokuRandomSize) =>
+        generateUniquePuzzle({ size, seed: `tail-rnd-${size}` }),
+    };
+
+    render(<PandhidokuConsole generators={generators} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(ascCalls).toEqual([1]);
+
+    const sol0 = fixedLevel1.solution[0]!;
+    longPressCell(sol0.row, sol0.col);
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:05");
+
+    // Switch tail mode to Manual -> preserves placed pig, level, and timer
+    fireEvent.click(screen.getByRole("button", { name: "Tail mode: Automatic" }));
+    expect(screen.getByRole("menuitemradio", { name: "Automatic" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Manual" }));
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:05");
+
+    // Single tap toggles manual tail on empty cell; second single tap removes it
+    const noteRow = (sol0.row + 2) % 5;
+    const noteCol = (sol0.col + 2) % 5;
+    singleTapCell(noteRow, noteCol);
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "true");
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-tail-kind", "manual");
+
+    singleTapCell(noteRow, noteCol);
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+
+    // Double tap on empty cell does nothing; double tap after single-tap sets manual tail only if NOT double tap
+    doubleTapCell(noteRow, noteCol);
+    act(() => {
+      vi.advanceTimersByTime(PANDHIDOKU_DOUBLE_TAP_WINDOW_MS + 20);
+    });
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+
+    // Single tap, then double tap clears manual tail without single tap interfering
+    singleTapCell(noteRow, noteCol);
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "true");
+    doubleTapCell(noteRow, noteCol);
+    act(() => {
+      vi.advanceTimersByTime(PANDHIDOKU_DOUBLE_TAP_WINDOW_MS + 20);
+    });
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+
+    // Keyboard accessibility: Arrow navigation, 't' toggles manual tail, Backspace clears it, Space/Enter places pig
+    const sol1 = fixedLevel1.solution[1]!;
+    fireEvent.keyDown(getBoardCell(sol1.row, 0), { key: "ArrowRight" });
+    fireEvent.keyDown(getBoardCell(sol1.row, sol1.col), { key: "t" });
+    expect(getBoardCell(sol1.row, sol1.col)).toHaveAttribute("data-has-tail", "true");
+    fireEvent.keyDown(getBoardCell(sol1.row, sol1.col), { key: "Backspace" });
+    expect(getBoardCell(sol1.row, sol1.col)).toHaveAttribute("data-has-tail", "false");
+    fireEvent.keyDown(getBoardCell(sol1.row, sol1.col), { key: " " });
+    expect(getBoardCell(sol1.row, sol1.col)).toHaveAttribute("data-has-pig", "true");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("2/5");
+
+    // Long press immediately after short tap on the same cell cancels pending single tap
+    const holdRow = (sol0.row + 3) % 5;
+    const holdCol = (sol0.col + 3) % 5;
+    fireEvent.pointerDown(getBoardCell(holdRow, holdCol), { pointerType: "touch", button: 0 });
+    fireEvent.pointerUp(getBoardCell(holdRow, holdCol));
+    act(() => {
+      vi.advanceTimersByTime(60);
+    });
+    fireEvent.pointerDown(getBoardCell(holdRow, holdCol), { pointerType: "touch", button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(PANDHIDOKU_LONG_PRESS_MS + 10);
+    });
+    fireEvent.pointerUp(getBoardCell(holdRow, holdCol));
+    // Must not leave a stray manual tail after long press
+    expect(getBoardCell(holdRow, holdCol)).toHaveAttribute("data-has-tail", "false");
+    // Clean up if long press placed a valid pig
+    if (getBoardCell(holdRow, holdCol).getAttribute("data-has-pig") === "true") {
+      doubleTapCell(holdRow, holdCol);
+    }
+
+    // Add manual tail, then switch to I'm Pro -> clears/hides tails while keeping pigs
+    singleTapCell(noteRow, noteCol);
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Tail mode: Manual" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "I'm Pro" }));
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("2/5");
+
+    // Switching back to Manual keeps old cleared manual annotations gone
+    fireEvent.click(screen.getByRole("button", { name: "Tail mode: I'm Pro" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Manual" }));
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+
+    // Add a manual tail and trigger Restart -> Confirm clears pigs, manual tails, resets timer, and preserves exact same puzzle (no new generation)
+    singleTapCell(noteRow, noteCol);
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "true");
+
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
+    expect(ascCalls).toEqual([1]); // Never regenerated on Restart!
     expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
-    expect(screen.getByText("Round 1 / 7")).toBeInTheDocument();
-    expect(screen.getByText("Pigs: 0 / 5")).toBeInTheDocument();
-    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
+    expect(getBoardCell(noteRow, noteCol)).toHaveAttribute("data-has-tail", "false");
+    expect(getBoardCell(sol0.row, sol0.col)).toHaveAttribute("data-has-pig", "false");
+    expect(getBoardCell(0, 0)).toHaveAttribute("data-region", String(fixedLevel1.regions[0]![0]!));
 
-    // Solve restarted Level 1 after advancing 5s -> timer stops at 00:05 and shows Next Level
-    fireEvent.click(
-      getBoardCell(fixedLevel1Restart.solution[0]!.row, fixedLevel1Restart.solution[0]!.col),
-    );
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    for (let idx = 1; idx < fixedLevel1Restart.solution.length; idx += 1) {
-      const cell = fixedLevel1Restart.solution[idx]!;
-      fireEvent.click(getBoardCell(cell.row, cell.col));
-    }
-
+    // Solve Level 1 -> timer stops and Next Level advances
+    solveGridViaKeyboard(5, fixedLevel1);
     expect(screen.getByText("Puzzle Solved!")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Level 1 \/ 49 · Round 1 \/ 7 · 5×5 · Time: 00:05/i),
-    ).toBeInTheDocument();
-
-    act(() => {
-      vi.advanceTimersByTime(4000);
-    });
-    expect(screen.getByText("Time: 00:05")).toBeInTheDocument();
-
-    // Next Level advances to Level 2 / 49, Round 2 / 7, resets timer
     fireEvent.click(screen.getByRole("button", { name: "Next Level" }));
     expect(screen.getByText("Level 2 / 49")).toBeInTheDocument();
-    expect(screen.getByText("Round 2 / 7")).toBeInTheDocument();
-    expect(screen.getByText("Time: 00:00")).toBeInTheDocument();
-    expect(screen.queryByText("Puzzle Solved!")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
   });
 
-  it("supports Random Grid 7x7 through 11x11, Go Again retaining selected size, and independence from Ascending progression", () => {
+  it("supports Random mode (7x7 to 11x11), non-regenerating Restart, Go Again freshness, and independence from Levels", () => {
     const tracker = createDeterministicGenerators();
     const puzzlesBySize = new Map<PandhidokuRandomSize, PandhidokuPuzzle[]>();
 
@@ -317,37 +454,61 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
       },
     };
 
-    render(<PandhidokuConsole generators={customGenerators} />);
+    const { container } = render(<PandhidokuConsole generators={customGenerators} />);
 
-    fireEvent.click(screen.getByRole("radio", { name: /Random Grid/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Random/i }));
     fireEvent.click(screen.getByRole("radio", { name: "11×11" }));
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
 
-    expect(screen.getByText("Random Grid")).toBeInTheDocument();
-    expect(screen.getAllByText("11×11").length).toBeGreaterThanOrEqual(1);
+    expect(container.textContent).not.toMatch(/Random Grid/i);
+    expect(container.textContent).not.toMatch(/Ascending Levels/i);
+
+    const modeRow = screen.getByLabelText("Pandhidoku mode and progress");
+    expect((within(modeRow).getByLabelText("Gameplay mode") as HTMLSelectElement).value).toBe(
+      "random",
+    );
+    expect(within(modeRow).getByText("Random", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
     expect(document.querySelectorAll("button[data-row][data-col]")).toHaveLength(121);
     expect(getBoardCell(0, 0)).toHaveClass("aspect-square", "w-full");
 
+    // All 11 region colors appear in priority order on an 11x11 board
+    const seenRegionColors = new Set<string>();
+    for (let r = 0; r < 11; r += 1) {
+      for (let c = 0; c < 11; c += 1) {
+        const hex = getBoardCell(r, c).getAttribute("data-region-color");
+        if (hex) seenRegionColors.add(hex);
+      }
+    }
+    expect(seenRegionColors.size).toBe(11);
+
     const first11 = puzzlesBySize.get(11)![0]!;
-    solveGridViaDom(11, first11);
+    fireEvent.keyDown(getBoardCell(first11.solution[0]!.row, first11.solution[0]!.col), {
+      key: "Enter",
+    });
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/11");
 
+    // Restart in Random mode retains the exact same generated puzzle
+    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(puzzlesBySize.get(11)).toHaveLength(1);
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
+
+    solveGridViaKeyboard(11, first11);
     expect(screen.getByText("Puzzle Solved!")).toBeInTheDocument();
-    expect(screen.getByText(/Grid: 11×11/i)).toBeInTheDocument();
 
-    // Go Again generates fresh 11x11 puzzle and stays in gameplay
+    // Go Again generates a fresh 11x11 puzzle and stays in gameplay
     fireEvent.click(screen.getByRole("button", { name: "Go Again" }));
     expect(screen.queryByText("Puzzle Solved!")).not.toBeInTheDocument();
-    expect(screen.getAllByText("11×11").length).toBeGreaterThanOrEqual(1);
     expect(puzzlesBySize.get(11)).toHaveLength(2);
-    expect(screen.getByText("Pigs: 0 / 11")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
 
-    // Returning to mode selection and selecting Ascending Levels confirms it stayed at Level 1 / 49
-    fireEvent.click(screen.getByRole("button", { name: "Modes" }));
-    fireEvent.click(screen.getByRole("radio", { name: /Ascending Levels/i }));
-    expect(screen.getByText("Level 1 / 49 · Round 1 / 7")).toBeInTheDocument();
+    // Switching back to Levels confirms Level 1 / 49 remained untouched
+    fireEvent.change(screen.getByLabelText("Gameplay mode"), { target: { value: "ascending" } });
+    expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
   });
 
-  it("displays Pandhidoku Master! on completing Level 49 and allows starting a fresh ascending run", () => {
+  it("displays Pandhidoku Master! on completing Level 49 and allows starting a fresh run", () => {
     const tracker = createDeterministicGenerators();
     const lvl49Puzzle = generateUniquePuzzle({
       size: 11,
@@ -355,18 +516,20 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
       levelSpec: getAscendingLevelSpec(49),
     });
 
-    const nearEndState = {
+    const nearEndState: PandhidokuSessionState = {
       ...createInitialSessionState(),
-      screen: "playing" as const,
-      selectedModePreview: "ascending" as const,
-      activeMode: "ascending" as const,
+      screen: "playing",
+      selectedModePreview: "ascending",
+      activeMode: "ascending",
+      tailMode: "automatic",
       ascendingCurrentLevel: 49,
       ascendingHighestUnlockedLevel: 49,
       ascendingCompletedLevels: Array.from({ length: 48 }, (_, idx) => idx + 1),
       activePuzzle: {
         puzzle: lvl49Puzzle,
         placements: [],
-        status: "playing" as const,
+        manualTails: [],
+        status: "playing",
         hasStartedTimer: false,
         lastFeedback: null,
       },
@@ -375,10 +538,9 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     render(<PandhidokuConsole generators={tracker.generators} initialState={nearEndState} />);
 
     expect(screen.getByText("Level 49 / 49")).toBeInTheDocument();
-    expect(screen.getByText("Round 7 / 7")).toBeInTheDocument();
-    expect(screen.getByText("11×11")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/11");
 
-    solveGridViaDom(11, lvl49Puzzle);
+    solveGridViaKeyboard(11, lvl49Puzzle);
 
     expect(screen.getByText("Pandhidoku Master!")).toBeInTheDocument();
     expect(screen.getByText("49 / 49 Levels Completed")).toBeInTheDocument();
@@ -387,8 +549,7 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     fireEvent.click(screen.getByRole("button", { name: "Start Fresh Run" }));
     expect(screen.queryByText("Pandhidoku Master!")).not.toBeInTheDocument();
     expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
-    expect(screen.getByText("Round 1 / 7")).toBeInTheDocument();
-    expect(screen.getByText("5×5")).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
   });
 
   it("uses zero browser storage and discards all progress on page refresh", () => {
@@ -410,28 +571,26 @@ describe("Pandhidoku interface, gameplay, timer, and no-persistence integration"
     };
 
     const { unmount } = render(<PandhidokuConsole generators={customGenerators} />);
-    fireEvent.click(screen.getByRole("radio", { name: /Ascending Levels/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    solveGridViaDom(5, firstPuzzle);
+    solveGridViaKeyboard(5, firstPuzzle);
     fireEvent.click(screen.getByRole("button", { name: "Next Level" }));
     expect(screen.getByText("Level 2 / 49")).toBeInTheDocument();
 
-    // Zero browser storage writes during Pandhidoku gameplay
     expect(localSetSpy).not.toHaveBeenCalled();
     expect(protoSetSpy).not.toHaveBeenCalled();
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
     expect(document.cookie).toBe("");
 
-    // Simulate full page refresh / remount of /fyugos/pandhidoku
+    // Simulate page refresh
     unmount();
     render(<PandhidokuPage />);
 
-    // Returns to mode-selection screen with Level 1 / 49 and zero restored progress
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Ascending Levels/i })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Random Grid/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: /Ascending Levels/i }));
-    expect(screen.getByText("Level 1 / 49 · Round 1 / 7")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Levels/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Random/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
+    expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
   });
 });

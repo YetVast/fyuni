@@ -1,13 +1,14 @@
 "use client";
 
+import { Popover } from "@base-ui/react/popover";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
-  Clock,
-  Eraser,
+  ChevronDown,
   Lock,
   Play,
   RotateCcw,
@@ -19,13 +20,14 @@ import * as React from "react";
 import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { PandhidokuBoard } from "@/components/fyugos/pandhidoku/PandhidokuBoard";
 import { PigMascot } from "@/components/fyugos/pandhidoku/PigMascot";
+import { PigTailMark } from "@/components/fyugos/pandhidoku/PigTailMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  ASCENDING_LEVELS,
   PANDHIDOKU_ASCENDING_SIZES,
   PANDHIDOKU_RANDOM_SIZES,
   PANDHIDOKU_ROUNDS_PER_SIZE,
+  PANDHIDOKU_TAIL_MODE_OPTIONS,
   PANDHIDOKU_TOTAL_LEVELS,
   formatElapsedTime,
   getAscendingLevelSpec,
@@ -37,8 +39,9 @@ import {
 } from "@/lib/fyugos/pandhidoku/gameplay";
 import type {
   CellCoord,
-  PandhidokuRandomSize,
+  PandhidokuMode,
   PandhidokuSessionState,
+  PandhidokuTailMode,
 } from "@/lib/fyugos/pandhidoku/types";
 import { cn } from "@/lib/utils";
 
@@ -51,26 +54,98 @@ function PandhidokuInstructions() {
           Place exactly one pink pig in every row, column, and coloured region.
         </p>
       </div>
-      <ul className="space-y-1.5 text-foreground">
+      <ul className="space-y-1 text-foreground">
         <li>
-          <span className="font-semibold">Row rule:</span> Each row holds exactly one pig.
+          <span className="font-semibold">Row &amp; column:</span> One pig per row and per column.
         </li>
         <li>
-          <span className="font-semibold">Column rule:</span> Each column holds exactly one pig.
+          <span className="font-semibold">Region:</span> One pig per irregular coloured region.
         </li>
         <li>
-          <span className="font-semibold">Region rule:</span> Each irregular coloured region holds
-          exactly one pig.
-        </li>
-        <li>
-          <span className="font-semibold">No touching:</span> No two pigs may touch horizontally,
+          <span className="font-semibold">No touching:</span> Pigs cannot touch horizontally,
           vertically, or diagonally.
         </li>
       </ul>
-      <p className="rounded-[var(--radius)] border border-border bg-muted/40 px-2.5 py-1.5 text-[11px] text-foreground">
-        Select an empty cell to place a pig, or select a placed pig again to remove it.
-      </p>
+      <div className="space-y-1 rounded-[var(--radius)] border border-border bg-muted/40 px-2.5 py-2 text-[11px] text-foreground">
+        <p className="font-semibold">Controls</p>
+        <p>Single tap: Mark or toggle a pig tail</p>
+        <p>Long press: Place a pig</p>
+        <p>Double tap: Clear cell</p>
+      </div>
+      <div className="space-y-1 rounded-[var(--radius)] border border-border bg-muted/25 px-2.5 py-2 text-[11px] text-foreground">
+        <p className="font-semibold">Tail Modes</p>
+        {PANDHIDOKU_TAIL_MODE_OPTIONS.map((option) => (
+          <p key={option.id}>
+            <span className="font-semibold">{option.label}:</span> {option.description}
+          </p>
+        ))}
+      </div>
     </div>
+  );
+}
+
+interface TailModeDropdownProps {
+  tailMode: PandhidokuTailMode;
+  onSelectTailMode: (mode: PandhidokuTailMode) => void;
+}
+
+function TailModeDropdown({ tailMode, onSelectTailMode }: TailModeDropdownProps) {
+  const [open, setOpen] = React.useState(false);
+  const activeOption =
+    PANDHIDOKU_TAIL_MODE_OPTIONS.find((option) => option.id === tailMode) ??
+    PANDHIDOKU_TAIL_MODE_OPTIONS[0]!;
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-label={`Tail mode: ${activeOption.label}`}
+        title={`Tail mode: ${activeOption.label}`}
+        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border bg-background px-2 text-foreground transition-colors duration-150 hover:border-pink-400/70 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <PigTailMark className="h-4 w-4 shrink-0" />
+        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+      </Popover.Trigger>
+
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
+          <Popover.Popup
+            role="menu"
+            aria-label="Tail mode options"
+            className="w-48 rounded-[var(--radius)] border border-brand-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+          >
+            {PANDHIDOKU_TAIL_MODE_OPTIONS.map((option) => {
+              const selected = option.id === tailMode;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    onSelectTailMode(option.id);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-[calc(var(--radius)-2px)] px-2.5 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                    selected
+                      ? "bg-pink-500/15 font-semibold text-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span>{option.label}</span>
+                  {selected ? (
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0 text-pink-500 dark:text-pink-300"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -124,6 +199,26 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
     };
   }, [timerRunning, activePuzzleId]);
 
+  const handleRestartRequest = () => {
+    if (
+      activePuzzle &&
+      activePuzzle.status === "playing" &&
+      activePuzzle.placements.length === 0 &&
+      activePuzzle.manualTails.length === 0
+    ) {
+      setTimerState({ puzzleId: activePuzzleId, seconds: 0 });
+    }
+    dispatch({ type: "request-restart" });
+  };
+
+  const handleConfirmPending = () => {
+    if (sessionState.pendingConfirmation?.type === "restart") {
+      setTimerState({ puzzleId: activePuzzleId, seconds: 0 });
+      setSelection(null);
+    }
+    dispatch({ type: "confirm-pending" });
+  };
+
   const titleRow = (
     <FyugoTitleRow
       title="Pandhidoku"
@@ -144,10 +239,10 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
     const ascendingPreviewSpec = getAscendingLevelSpec(ascendingPreviewLevel);
 
     return (
-      <div className="pandhidoku-accent mx-auto max-w-2xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="pandhidoku-accent mx-auto max-w-2xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-10">
         {titleRow}
 
-        <div className="mx-auto max-w-xl space-y-6 rounded-[var(--radius)] border border-brand-border bg-card p-5 sm:p-7">
+        <div className="mx-auto max-w-xl space-y-5 rounded-[var(--radius)] border border-brand-border bg-card p-5 sm:p-7">
           {/* Introduction with consistent pig mascot */}
           <div className="flex flex-col items-center gap-3 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full border border-pink-400/50 bg-pink-500/12 shadow-xs">
@@ -188,7 +283,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
                       className="h-4 w-4 text-pink-500 dark:text-pink-300"
                       aria-hidden="true"
                     />
-                    <span>Ascending Levels</span>
+                    <span>Levels</span>
                   </span>
                   <span
                     className={cn(
@@ -227,7 +322,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
                       className="h-4 w-4 text-pink-500 dark:text-pink-300"
                       aria-hidden="true"
                     />
-                    <span>Random Grid</span>
+                    <span>Random</span>
                   </span>
                   <span
                     className={cn(
@@ -255,16 +350,16 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
             <div className="flex flex-col items-center gap-2 rounded-[var(--radius)] border border-dashed border-border bg-muted/25 px-4 py-4 text-center">
               <PigMascot mood="peek" className="h-9 w-9 opacity-85" />
               <p className="text-xs text-muted-foreground">
-                Select <span className="font-semibold text-foreground">Ascending Levels</span> or{" "}
-                <span className="font-semibold text-foreground">Random Grid</span> above to begin.
+                Select <span className="font-semibold text-foreground">Levels</span> or{" "}
+                <span className="font-semibold text-foreground">Random</span> above to begin.
               </p>
             </div>
           ) : null}
 
-          {/* Option A — Ascending Levels intro + Start */}
+          {/* Option A — Levels intro + Start */}
           {previewMode === "ascending" ? (
             <div
-              aria-label="Ascending Levels details"
+              aria-label="Levels details"
               className="space-y-4 rounded-[var(--radius)] border border-pink-400/45 bg-muted/35 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -273,12 +368,11 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
                     49-Level Spatial Progression
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Solve each puzzle to unlock the next round. Progress resets on page refresh.
+                    Solve each puzzle to unlock the next level. Progress resets on page refresh.
                   </p>
                 </div>
                 <Badge tone="neutral" className="border-pink-400/50 font-mono">
-                  Level {ascendingPreviewSpec.level} / {PANDHIDOKU_TOTAL_LEVELS} · Round{" "}
-                  {ascendingPreviewSpec.round} / {PANDHIDOKU_ROUNDS_PER_SIZE}
+                  Level {ascendingPreviewSpec.level} / {PANDHIDOKU_TOTAL_LEVELS}
                 </Badge>
               </div>
 
@@ -329,10 +423,10 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
             </div>
           ) : null}
 
-          {/* Option B — Random Grid size selector + Go */}
+          {/* Option B — Random size selector + Go */}
           {previewMode === "random" ? (
             <div
-              aria-label="Random Grid options"
+              aria-label="Random options"
               className="space-y-4 rounded-[var(--radius)] border border-pink-400/45 bg-muted/35 p-4"
             >
               <div className="space-y-2">
@@ -342,7 +436,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
 
                 <div
                   role="radiogroup"
-                  aria-label="Random Grid size"
+                  aria-label="Random size"
                   className="flex flex-wrap items-center justify-center gap-2"
                 >
                   {PANDHIDOKU_RANDOM_SIZES.map((size) => {
@@ -386,123 +480,94 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
     );
   }
 
-  const { puzzle, placements, status, lastFeedback } = activePuzzle;
+  const { puzzle, placements, manualTails, status, lastFeedback } = activePuzzle;
   const isWon = status === "won";
-  const isAscending = sessionState.activeMode === "ascending";
+  const isLevelsMode = sessionState.activeMode === "ascending";
   const levelSpec = puzzle.levelSpec ?? getAscendingLevelSpec(sessionState.ascendingCurrentLevel);
-  const selectedHasPig =
-    selectedCell !== null &&
-    placements.some((cell) => cell.row === selectedCell.row && cell.col === selectedCell.col);
 
-  const unlockedAscendingLevels = ASCENDING_LEVELS.filter(
-    (entry) => entry.level <= sessionState.ascendingHighestUnlockedLevel,
-  );
+  const selectedModeValue: PandhidokuMode =
+    sessionState.pendingConfirmation?.type === "switch-mode" &&
+    sessionState.pendingConfirmation.targetMode
+      ? sessionState.pendingConfirmation.targetMode
+      : (sessionState.activeMode ?? "ascending");
 
   return (
-    <div className="pandhidoku-accent mx-auto max-w-2xl space-y-4 px-3 py-6 sm:space-y-5 sm:px-6 sm:py-10">
+    <div className="pandhidoku-accent mx-auto max-w-2xl space-y-2.5 px-3 py-4 sm:space-y-3 sm:px-6 sm:py-6">
       {titleRow}
 
-      {/* Compact gameplay header */}
-      <div className="mx-auto w-full max-w-[34rem] space-y-3 rounded-[var(--radius)] border border-border bg-card p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge
-              tone="neutral"
-              className="border-pink-400/50 bg-pink-500/12 font-mono text-foreground"
-            >
-              {isAscending ? "Ascending Levels" : "Random Grid"}
-            </Badge>
-            <Badge tone="neutral" className="font-mono">
-              {puzzle.size}×{puzzle.size}
-            </Badge>
-            {isAscending ? (
-              <>
-                <Badge tone="primary" className="font-mono">
-                  Level {levelSpec.level} / {PANDHIDOKU_TOTAL_LEVELS}
-                </Badge>
-                <Badge tone="neutral" className="font-mono">
-                  Round {levelSpec.round} / {PANDHIDOKU_ROUNDS_PER_SIZE}
-                </Badge>
-              </>
-            ) : null}
-          </div>
+      {/* Row 1 — Simplified Mode & Progress Row (exactly 3 logical elements) */}
+      <div
+        aria-label="Pandhidoku mode and progress"
+        className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2 px-0.5"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => dispatch({ type: "request-return-to-modes" })}
+          className="h-8 px-2"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Modes</span>
+        </Button>
 
-          <span className="inline-flex items-center gap-1.5 font-mono text-sm font-medium text-foreground tabular-nums">
-            <Clock className="h-3.5 w-3.5 text-pink-500 dark:text-pink-300" aria-hidden="true" />
-            <span>Time: {formattedTime}</span>
+        <select
+          aria-label="Gameplay mode"
+          value={selectedModeValue}
+          onChange={(event) => {
+            const nextMode = event.target.value as PandhidokuMode;
+            dispatch({ type: "request-switch-mode", mode: nextMode });
+          }}
+          className="h-8 rounded-[var(--radius)] border border-input bg-card px-2.5 font-mono text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <option value="ascending">Levels</option>
+          <option value="random">Random</option>
+        </select>
+
+        <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
+          {isLevelsMode ? `Level ${levelSpec.level} / ${PANDHIDOKU_TOTAL_LEVELS}` : "Random"}
+        </span>
+      </div>
+
+      {/* Row 2 — Compact Gameplay Control Row (Restart, Timer, Pig count, Tail-mode dropdown) */}
+      <div
+        aria-label="Pandhidoku controls"
+        className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
+      >
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={handleRestartRequest}
+          className="h-8 px-2.5"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Restart</span>
+        </Button>
+
+        <span
+          aria-label={`Elapsed timer ${formattedTime}`}
+          data-testid="pandhidoku-timer"
+          className="font-mono text-sm font-semibold text-foreground tabular-nums"
+        >
+          {formattedTime}
+        </span>
+
+        <span
+          aria-label={`Placed pigs ${placements.length} of ${puzzle.size}`}
+          data-testid="pandhidoku-pig-count"
+          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums"
+        >
+          <PigMascot className="h-4 w-4 shrink-0" />
+          <span>
+            {placements.length}/{puzzle.size}
           </span>
-        </div>
+        </span>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-              <PigMascot className="h-4 w-4" />
-              <span>
-                Pigs: {placements.length} / {puzzle.size}
-              </span>
-            </span>
-
-            {!isAscending ? (
-              <select
-                aria-label="Random grid size"
-                value={
-                  sessionState.pendingConfirmation?.type === "change-random-size"
-                    ? (sessionState.pendingConfirmation.targetRandomSize ??
-                      sessionState.randomSelectedSize)
-                    : sessionState.randomSelectedSize
-                }
-                onChange={(event) => {
-                  const nextSize = Number(event.target.value) as PandhidokuRandomSize;
-                  dispatch({ type: "request-random-size-change", size: nextSize });
-                }}
-                className="h-8 rounded-[var(--radius)] border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {PANDHIDOKU_RANDOM_SIZES.map((size) => (
-                  <option key={`hdr-rnd-${size}`} value={size}>
-                    {size}×{size}
-                  </option>
-                ))}
-              </select>
-            ) : unlockedAscendingLevels.length > 1 ? (
-              <select
-                aria-label="Unlocked ascending level"
-                value={levelSpec.level}
-                onChange={(event) => {
-                  const chosenLevel = Number(event.target.value);
-                  dispatch({ type: "select-ascending-level", level: chosenLevel });
-                }}
-                className="h-8 rounded-[var(--radius)] border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {unlockedAscendingLevels.map((entry) => (
-                  <option key={`unlocked-lvl-${entry.level}`} value={entry.level}>
-                    L{entry.level} ({entry.gridSize}×{entry.gridSize} · R{entry.round})
-                  </option>
-                ))}
-              </select>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => dispatch({ type: "request-return-to-modes" })}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Modes</span>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => dispatch({ type: "request-restart" })}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Restart</span>
-            </Button>
-          </div>
-        </div>
+        <TailModeDropdown
+          tailMode={sessionState.tailMode}
+          onSelectTailMode={(tailMode) => dispatch({ type: "set-tail-mode", tailMode })}
+        />
       </div>
 
       {/* Confirmation dialog before discarding active board progress */}
@@ -510,7 +575,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         <div
           role="alertdialog"
           aria-labelledby="pdk-confirm-heading"
-          className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+          className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
@@ -518,24 +583,21 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
               <p id="pdk-confirm-heading" className="text-xs font-semibold text-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
                   ? "Restart current puzzle?"
-                  : sessionState.pendingConfirmation.type === "change-random-size"
-                    ? `Switch to ${sessionState.pendingConfirmation.targetRandomSize}×${sessionState.pendingConfirmation.targetRandomSize}?`
-                    : "Return to mode selection?"}
+                  : sessionState.pendingConfirmation.targetMode === "ascending"
+                    ? "Switch to Levels?"
+                    : sessionState.pendingConfirmation.targetMode === "random"
+                      ? "Switch to Random?"
+                      : "Return to mode selection?"}
               </p>
               <p className="text-xs text-muted-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
-                  ? "Discard your placed pigs and generate a fresh puzzle for this round?"
+                  ? "Clear placed pigs and tail marks and restart this puzzle?"
                   : "Discard current board progress on this puzzle?"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => dispatch({ type: "confirm-pending" })}
-            >
+            <Button type="button" variant="primary" size="sm" onClick={handleConfirmPending}>
               Confirm
             </Button>
             <Button
@@ -552,14 +614,14 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
 
       {/* Completion celebration banner (Level 49 Master vs Level 1-48 / Random Solved) */}
       {isWon ? (
-        isAscending && sessionState.ascendingMastered ? (
+        isLevelsMode && sessionState.ascendingMastered ? (
           <div
             role="status"
             aria-live="polite"
-            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-3 rounded-[var(--radius)] border-2 border-pink-400 bg-secondary/55 p-5 text-center"
+            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-3 rounded-[var(--radius)] border-2 border-pink-400 bg-secondary/55 p-4 text-center sm:p-5"
           >
-            <div className="flex h-16 w-16 items-center justify-center rounded-full border border-pink-400/60 bg-pink-500/15 motion-safe:animate-pig-pop">
-              <PigMascot mood="celebrate" className="h-12 w-12" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-pink-400/60 bg-pink-500/15 motion-safe:animate-pig-pop">
+              <PigMascot mood="celebrate" className="h-11 w-11" />
             </div>
 
             <div className="space-y-1">
@@ -577,8 +639,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
               <Badge tone="neutral">
                 {puzzle.size}×{puzzle.size}
               </Badge>
-              <Badge tone="neutral">Round {levelSpec.round} / 7</Badge>
-              <Badge tone="neutral">Time: {formattedTime}</Badge>
+              <Badge tone="neutral">{formattedTime}</Badge>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -605,25 +666,26 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
           <div
             role="status"
             aria-live="polite"
-            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-3 rounded-[var(--radius)] border border-success bg-secondary/50 p-4 text-center sm:p-5"
+            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-success bg-secondary/50 p-3.5 text-center sm:p-4"
           >
             <div className="flex items-center gap-3">
-              <PigMascot mood="celebrate" className="h-11 w-11 motion-safe:animate-pig-pop" />
+              <PigMascot mood="celebrate" className="h-10 w-10 motion-safe:animate-pig-pop" />
               <div className="text-left">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
                   <h2 className="text-base font-semibold text-foreground">Puzzle Solved!</h2>
                 </div>
                 <p className="font-mono text-xs text-muted-foreground">
-                  {isAscending
-                    ? `Level ${levelSpec.level} / ${PANDHIDOKU_TOTAL_LEVELS} · Round ${levelSpec.round} / ${PANDHIDOKU_ROUNDS_PER_SIZE} · ${puzzle.size}×${puzzle.size}`
-                    : `Grid: ${puzzle.size}×${puzzle.size}`}
-                  {" · "}Time: {formattedTime}
+                  {isLevelsMode
+                    ? `Level ${levelSpec.level} / ${PANDHIDOKU_TOTAL_LEVELS} · ${puzzle.size}×${puzzle.size}`
+                    : `Random · ${puzzle.size}×${puzzle.size}`}
+                  {" · "}
+                  {formattedTime}
                 </p>
               </div>
             </div>
 
-            {isAscending ? (
+            {isLevelsMode ? (
               <Button
                 type="button"
                 variant="primary"
@@ -648,41 +710,22 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         )
       ) : null}
 
-      {/* Concise placement feedback & remove action */}
+      {/* Concise gesture instruction & validation feedback */}
       {!isWon ? (
-        <div className="mx-auto flex min-h-9 w-full max-w-[34rem] flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border/70 bg-muted/30 px-3 py-1.5">
+        <div className="mx-auto flex min-h-7 w-full max-w-[34rem] items-center justify-center px-1 text-center">
           {lastFeedback ? (
             <div
               role="alert"
-              className="flex items-center gap-2 text-xs font-medium text-destructive"
+              className="flex items-center justify-center gap-1.5 text-xs font-medium text-destructive"
             >
-              <PigMascot mood="peek" className="h-5 w-5 shrink-0" />
+              <PigMascot mood="peek" className="h-4 w-4 shrink-0" />
               <span>{lastFeedback}</span>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              Select a cell to place a pig. Select a placed pig again to remove it.
+            <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+              Tap to mark a tail · Long press to place a pig · Double tap to clear
             </p>
           )}
-
-          {selectedCell && selectedHasPig ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                dispatch({
-                  type: "remove-pig",
-                  row: selectedCell.row,
-                  col: selectedCell.col,
-                })
-              }
-              className="h-7 px-2.5 text-xs"
-            >
-              <Eraser className="h-3 w-3" aria-hidden="true" />
-              <span>Remove Pig</span>
-            </Button>
-          ) : null}
         </div>
       ) : null}
 
@@ -691,12 +734,15 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         size={puzzle.size}
         regions={puzzle.regions}
         placements={placements}
+        manualTails={manualTails}
+        tailMode={sessionState.tailMode}
         selectedCell={selectedCell}
         status={status}
         interactionLocked={sessionState.pendingConfirmation !== null}
         onSelectCell={(row, col) => setSelection({ puzzleId: puzzle.id, coord: { row, col } })}
-        onActivateCell={(row, col) => dispatch({ type: "toggle-cell", row, col })}
-        onRemovePig={(row, col) => dispatch({ type: "remove-pig", row, col })}
+        onSingleTapCell={(row, col) => dispatch({ type: "toggle-manual-tail", row, col })}
+        onLongPressCell={(row, col) => dispatch({ type: "place-pig", row, col })}
+        onDoubleTapCell={(row, col) => dispatch({ type: "clear-cell", row, col })}
       />
     </div>
   );

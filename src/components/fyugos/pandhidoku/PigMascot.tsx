@@ -22,7 +22,7 @@ export function PigMascot({ mood = "default", className, label }: PigMascotProps
       role={isDecorative ? undefined : "img"}
       aria-hidden={isDecorative ? true : undefined}
       aria-label={label}
-      className={cn("select-none", className)}
+      className={cn("drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] select-none", className)}
     >
       {/* Left & right rounded ears */}
       <ellipse

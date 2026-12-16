@@ -1,4 +1,3 @@
-import { PANDHIDOKU_REGION_COLORS } from "@/lib/fyugos/pandhidoku/config";
 import type { SeededRng } from "@/lib/fyugos/pandhidoku/rng";
 import type { CellCoord } from "@/lib/fyugos/pandhidoku/types";
 
@@ -356,83 +355,33 @@ export function generateOrganicRegions(
 }
 
 /**
- * Remaps region IDs (0..N-1) so adjacent regions avoid clustering near-similar color indices.
+ * Assigns canonical 0-based region IDs in deterministic top-left scan order so that
+ * Region 1..N stably receive the standardized 11-color priority palette across renders.
  */
-export function remapRegionsForColorContrast(
+export function assignCanonicalRegionOrder(
   regions: number[][],
   gridSize: number,
   solution: readonly CellCoord[],
 ): { regions: number[][]; solution: CellCoord[] } {
-  const neighbors = Array.from({ length: gridSize }, () => new Set<number>());
+  const canonicalMap = new Int32Array(gridSize).fill(-1);
+  let nextId = 0;
 
   for (let r = 0; r < gridSize; r += 1) {
     for (let c = 0; c < gridSize; c += 1) {
-      const id = regions[r]![c]!;
-      if (r + 1 < gridSize) {
-        const down = regions[r + 1]![c]!;
-        if (down !== id) {
-          neighbors[id]!.add(down);
-          neighbors[down]!.add(id);
-        }
-      }
-      if (c + 1 < gridSize) {
-        const right = regions[r]![c + 1]!;
-        if (right !== id) {
-          neighbors[id]!.add(right);
-          neighbors[right]!.add(id);
-        }
+      const oldId = regions[r]![c]!;
+      if (canonicalMap[oldId] === -1) {
+        canonicalMap[oldId] = nextId;
+        nextId += 1;
       }
     }
   }
 
-  const paletteCount = Math.min(gridSize, PANDHIDOKU_REGION_COLORS.length);
-  const order = Array.from({ length: gridSize }, (_, i) => i).sort(
-    (a, b) => neighbors[b]!.size - neighbors[a]!.size,
-  );
-  const usedPaletteIndices = new Set<number>();
-  const colorMap = new Int32Array(gridSize).fill(-1);
-
-  for (const regionId of order) {
-    const neighborColors: number[] = [];
-    for (const nbr of neighbors[regionId]!) {
-      if (colorMap[nbr]! !== -1) {
-        neighborColors.push(colorMap[nbr]!);
-      }
-    }
-
-    let bestColor = 0;
-    let bestDistance = -1;
-
-    for (let candidate = 0; candidate < paletteCount; candidate += 1) {
-      if (usedPaletteIndices.has(candidate)) {
-        continue;
-      }
-      let minDist = paletteCount;
-      for (const nc of neighborColors) {
-        const cyclicDist = Math.min(
-          Math.abs(candidate - nc),
-          paletteCount - Math.abs(candidate - nc),
-        );
-        if (cyclicDist < minDist) {
-          minDist = cyclicDist;
-        }
-      }
-      if (minDist > bestDistance) {
-        bestDistance = minDist;
-        bestColor = candidate;
-      }
-    }
-
-    colorMap[regionId] = bestColor;
-    usedPaletteIndices.add(bestColor);
-  }
-
-  const remappedGrid = regions.map((row) => row.map((id) => colorMap[id]!));
-  const remappedSolution: CellCoord[] = Array.from({ length: gridSize });
+  const orderedGrid = regions.map((row) => row.map((id) => canonicalMap[id]!));
+  const orderedSolution: CellCoord[] = Array.from({ length: gridSize });
   for (let oldId = 0; oldId < gridSize; oldId += 1) {
-    const newId = colorMap[oldId]!;
-    remappedSolution[newId] = { ...solution[oldId]! };
+    const newId = canonicalMap[oldId]!;
+    orderedSolution[newId] = { ...solution[oldId]! };
   }
 
-  return { regions: remappedGrid, solution: remappedSolution };
+  return { regions: orderedGrid, solution: orderedSolution };
 }

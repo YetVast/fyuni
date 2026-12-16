@@ -2,25 +2,33 @@
 
 import * as React from "react";
 import { PigMascot } from "@/components/fyugos/pandhidoku/PigMascot";
-import { PANDHIDOKU_REGION_COLORS } from "@/lib/fyugos/pandhidoku/config";
-import { isCellBlockedByAdjacentPig } from "@/lib/fyugos/pandhidoku/gameplay";
+import { PigTailMark } from "@/components/fyugos/pandhidoku/PigTailMark";
+import { getRegionColorToken } from "@/lib/fyugos/pandhidoku/config";
+import { computeAutomaticTailCells } from "@/lib/fyugos/pandhidoku/gameplay";
 import type {
   CellCoord,
   PandhidokuBoardStatus,
   PandhidokuGridSize,
+  PandhidokuTailMode,
 } from "@/lib/fyugos/pandhidoku/types";
 import { cn } from "@/lib/utils";
+
+export const PANDHIDOKU_LONG_PRESS_MS = 420;
+export const PANDHIDOKU_DOUBLE_TAP_WINDOW_MS = 260;
 
 export interface PandhidokuBoardProps {
   size: PandhidokuGridSize;
   regions: readonly (readonly number[])[];
   placements: readonly CellCoord[];
+  manualTails: readonly CellCoord[];
+  tailMode: PandhidokuTailMode;
   selectedCell: CellCoord | null;
   status: PandhidokuBoardStatus;
   interactionLocked?: boolean;
   onSelectCell: (row: number, col: number) => void;
-  onActivateCell: (row: number, col: number) => void;
-  onRemovePig: (row: number, col: number) => void;
+  onSingleTapCell: (row: number, col: number) => void;
+  onLongPressCell: (row: number, col: number) => void;
+  onDoubleTapCell: (row: number, col: number) => void;
 }
 
 function getBoardMaxWidthClass(size: PandhidokuGridSize): string {
@@ -33,20 +41,73 @@ function getBoardMaxWidthClass(size: PandhidokuGridSize): string {
   return "max-w-[34rem]";
 }
 
+interface GestureTracker {
+  pressedCoord: CellCoord | null;
+  longPressTimerId: number | null;
+  longPressTriggered: boolean;
+  pendingTapTimerId: number | null;
+  pendingTapCoord: CellCoord | null;
+  hadPendingSameCellTap: boolean;
+}
+
 export function PandhidokuBoard({
   size,
   regions,
   placements,
+  manualTails,
+  tailMode,
   selectedCell,
   status,
   interactionLocked = false,
   onSelectCell,
-  onActivateCell,
-  onRemovePig,
+  onSingleTapCell,
+  onLongPressCell,
+  onDoubleTapCell,
 }: PandhidokuBoardProps) {
   const cellRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const gestureRef = React.useRef<GestureTracker>({
+    pressedCoord: null,
+    longPressTimerId: null,
+    longPressTriggered: false,
+    pendingTapTimerId: null,
+    pendingTapCoord: null,
+    hadPendingSameCellTap: false,
+  });
+
   const isPlaying = status === "playing";
   const isInteractive = isPlaying && !interactionLocked;
+
+  const clearLongPressTimer = React.useCallback(() => {
+    if (gestureRef.current.longPressTimerId !== null) {
+      window.clearTimeout(gestureRef.current.longPressTimerId);
+      gestureRef.current.longPressTimerId = null;
+    }
+  }, []);
+
+  const clearPendingTapTimer = React.useCallback(() => {
+    if (gestureRef.current.pendingTapTimerId !== null) {
+      window.clearTimeout(gestureRef.current.pendingTapTimerId);
+      gestureRef.current.pendingTapTimerId = null;
+    }
+    gestureRef.current.pendingTapCoord = null;
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      clearLongPressTimer();
+      clearPendingTapTimer();
+    };
+  }, [clearLongPressTimer, clearPendingTapTimer]);
+
+  React.useEffect(() => {
+    if (!isInteractive) {
+      clearLongPressTimer();
+      clearPendingTapTimer();
+      gestureRef.current.pressedCoord = null;
+      gestureRef.current.longPressTriggered = false;
+      gestureRef.current.hadPendingSameCellTap = false;
+    }
+  }, [isInteractive, clearLongPressTimer, clearPendingTapTimer]);
 
   const placedSet = React.useMemo(() => {
     const keys = new Set<string>();
@@ -56,10 +117,23 @@ export function PandhidokuBoard({
     return keys;
   }, [placements]);
 
-  const selectedRegionId =
-    selectedCell && regions[selectedCell.row]
-      ? regions[selectedCell.row]![selectedCell.col]
-      : undefined;
+  const manualTailSet = React.useMemo(() => {
+    const keys = new Set<string>();
+    if (tailMode !== "manual") {
+      return keys;
+    }
+    for (const cell of manualTails) {
+      keys.add(`${cell.row}:${cell.col}`);
+    }
+    return keys;
+  }, [manualTails, tailMode]);
+
+  const automaticTailSet = React.useMemo(() => {
+    if (tailMode !== "automatic" || !isPlaying) {
+      return new Set<string>();
+    }
+    return computeAutomaticTailCells({ size, regions }, placements, selectedCell);
+  }, [tailMode, isPlaying, size, regions, placements, selectedCell]);
 
   const focusCell = (row: number, col: number) => {
     const idx = row * size + col;
@@ -67,10 +141,99 @@ export function PandhidokuBoard({
     onSelectCell(row, col);
   };
 
+  const handlePointerDown = (
+    row: number,
+    col: number,
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    if (!isInteractive) {
+      return;
+    }
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
+
+    const g = gestureRef.current;
+    clearLongPressTimer();
+
+    if (g.pendingTapTimerId !== null && g.pendingTapCoord) {
+      if (g.pendingTapCoord.row === row && g.pendingTapCoord.col === col) {
+        clearPendingTapTimer();
+        g.hadPendingSameCellTap = true;
+      } else {
+        const prev = g.pendingTapCoord;
+        clearPendingTapTimer();
+        g.hadPendingSameCellTap = false;
+        onSelectCell(prev.row, prev.col);
+        onSingleTapCell(prev.row, prev.col);
+      }
+    } else {
+      g.hadPendingSameCellTap = false;
+    }
+
+    g.pressedCoord = { row, col };
+    g.longPressTriggered = false;
+
+    g.longPressTimerId = window.setTimeout(() => {
+      g.longPressTimerId = null;
+      if (!g.pressedCoord || g.pressedCoord.row !== row || g.pressedCoord.col !== col) {
+        return;
+      }
+      g.longPressTriggered = true;
+      g.hadPendingSameCellTap = false;
+      clearPendingTapTimer();
+      onSelectCell(row, col);
+      onLongPressCell(row, col);
+    }, PANDHIDOKU_LONG_PRESS_MS);
+  };
+
+  const handlePointerUp = (row: number, col: number) => {
+    const g = gestureRef.current;
+    clearLongPressTimer();
+
+    const wasSameCell =
+      g.pressedCoord !== null && g.pressedCoord.row === row && g.pressedCoord.col === col;
+    g.pressedCoord = null;
+
+    if (!wasSameCell || !isInteractive) {
+      g.longPressTriggered = false;
+      g.hadPendingSameCellTap = false;
+      return;
+    }
+
+    if (g.longPressTriggered) {
+      g.longPressTriggered = false;
+      g.hadPendingSameCellTap = false;
+      return;
+    }
+
+    if (g.hadPendingSameCellTap) {
+      g.hadPendingSameCellTap = false;
+      onSelectCell(row, col);
+      onDoubleTapCell(row, col);
+      return;
+    }
+
+    // Immediate selection feedback while waiting for the double-tap window before single-tap tail action
+    onSelectCell(row, col);
+    g.pendingTapCoord = { row, col };
+    g.pendingTapTimerId = window.setTimeout(() => {
+      g.pendingTapTimerId = null;
+      g.pendingTapCoord = null;
+      onSingleTapCell(row, col);
+    }, PANDHIDOKU_DOUBLE_TAP_WINDOW_MS);
+  };
+
+  const handlePointerCancelOrLeave = () => {
+    clearLongPressTimer();
+    gestureRef.current.pressedCoord = null;
+    gestureRef.current.longPressTriggered = false;
+    gestureRef.current.hadPendingSameCellTap = false;
+  };
+
   const handleCellKeyDown = (
     row: number,
     col: number,
-    hasPig: boolean,
     event: React.KeyboardEvent<HTMLButtonElement>,
   ) => {
     if (event.key === "ArrowUp") {
@@ -93,9 +256,25 @@ export function PandhidokuBoard({
       if (col < size - 1) focusCell(row, col + 1);
       return;
     }
-    if ((event.key === "Delete" || event.key === "Backspace") && hasPig && isInteractive) {
+    if (!isInteractive) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onRemovePig(row, col);
+      onSelectCell(row, col);
+      onLongPressCell(row, col);
+      return;
+    }
+    if (event.key === "t" || event.key === "T" || event.key === "m" || event.key === "M") {
+      event.preventDefault();
+      onSelectCell(row, col);
+      onSingleTapCell(row, col);
+      return;
+    }
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      onSelectCell(row, col);
+      onDoubleTapCell(row, col);
     }
   };
 
@@ -111,34 +290,33 @@ export function PandhidokuBoard({
       <div
         role="grid"
         aria-label={`${size} by ${size} Pandhidoku grid`}
-        className="grid w-full overflow-hidden rounded-[calc(var(--radius)-2px)] border-2 border-foreground/80 bg-background dark:border-white/80"
+        className="grid w-full overflow-hidden rounded-[calc(var(--radius)-2px)] border-2 border-white bg-neutral-950"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
       >
         {regions.map((rowRegions, row) =>
           rowRegions.map((regionId, col) => {
-            const hasPig = placedSet.has(`${row}:${col}`);
-            const colorToken =
-              PANDHIDOKU_REGION_COLORS[regionId % PANDHIDOKU_REGION_COLORS.length]!;
+            const cellKey = `${row}:${col}`;
+            const hasPig = placedSet.has(cellKey);
+            const colorToken = getRegionColorToken(regionId);
 
             const isSelected =
               selectedCell !== null && selectedCell.row === row && selectedCell.col === col;
-            const highlightRow = selectedCell !== null && selectedCell.row === row;
-            const highlightCol = selectedCell !== null && selectedCell.col === col;
-            const highlightRegion = selectedRegionId !== undefined && regionId === selectedRegionId;
-            const highlightAdjacent =
-              selectedCell !== null &&
-              Math.max(Math.abs(row - selectedCell.row), Math.abs(col - selectedCell.col)) === 1;
-            const blockedByPlacedPig = !hasPig && isCellBlockedByAdjacentPig(placements, row, col);
-            const showAdjacentBlockIndicator =
-              isPlaying && !hasPig && (blockedByPlacedPig || highlightAdjacent);
+            const hasAutoTail =
+              !hasPig && tailMode === "automatic" && automaticTailSet.has(cellKey);
+            const hasManualTail = !hasPig && tailMode === "manual" && manualTailSet.has(cellKey);
+            const showTail = isPlaying && (hasAutoTail || hasManualTail);
 
             const hasTopRegionBoundary = row > 0 && regions[row - 1]![col] !== regionId;
             const hasLeftRegionBoundary = col > 0 && rowRegions[col - 1] !== regionId;
+            const isWhiteRegion = colorToken.id === 7;
+            const isBlackRegion = colorToken.id === 10;
 
             const cellStateText = hasPig
               ? "Pig placed"
-              : blockedByPlacedPig
-                ? "Empty, adjacent to placed pig"
+              : showTail
+                ? hasAutoTail
+                  ? "Automatic pig tail marker"
+                  : "Manual pig tail marker"
                 : "Empty";
 
             return (
@@ -149,69 +327,60 @@ export function PandhidokuBoard({
                 }}
                 type="button"
                 disabled={!isInteractive}
-                onClick={() => {
-                  if (!isInteractive) return;
-                  onSelectCell(row, col);
-                  onActivateCell(row, col);
-                }}
+                onPointerDown={(event) => handlePointerDown(row, col, event)}
+                onPointerUp={() => handlePointerUp(row, col)}
+                onPointerCancel={handlePointerCancelOrLeave}
+                onPointerLeave={handlePointerCancelOrLeave}
+                onContextMenu={(event) => event.preventDefault()}
                 onFocus={() => {
                   if (isPlaying) {
                     onSelectCell(row, col);
                   }
                 }}
-                onKeyDown={(event) => handleCellKeyDown(row, col, hasPig, event)}
+                onKeyDown={(event) => handleCellKeyDown(row, col, event)}
                 data-row={row}
                 data-col={col}
                 data-region={regionId}
+                data-region-color={colorToken.hex}
+                data-region-color-name={colorToken.name}
                 data-has-pig={hasPig ? "true" : "false"}
+                data-has-tail={showTail ? "true" : "false"}
+                data-tail-kind={hasAutoTail ? "automatic" : hasManualTail ? "manual" : "none"}
                 data-selected={isSelected ? "true" : "false"}
-                data-highlight-row={highlightRow ? "true" : "false"}
-                data-highlight-col={highlightCol ? "true" : "false"}
-                data-highlight-region={highlightRegion ? "true" : "false"}
-                data-highlight-adjacent={highlightAdjacent ? "true" : "false"}
-                data-blocked-adjacent={blockedByPlacedPig ? "true" : "false"}
-                aria-label={`Row ${row + 1}, Column ${col + 1}, Region ${regionId + 1}: ${cellStateText}`}
+                aria-label={`Row ${row + 1}, Column ${col + 1}, Region ${regionId + 1} (${colorToken.name}): ${cellStateText}`}
+                style={{
+                  backgroundColor: colorToken.fillColor,
+                  WebkitTouchCallout: "none",
+                }}
                 className={cn(
-                  "relative flex aspect-square w-full min-w-0 items-center justify-center transition-colors duration-150 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pink-400",
-                  colorToken.cellClass,
+                  "relative flex aspect-square w-full min-w-0 touch-manipulation items-center justify-center transition-[box-shadow,filter] duration-150 select-none focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pink-300",
                   row > 0 &&
                     (hasTopRegionBoundary
-                      ? "border-t-2 border-t-foreground/80 dark:border-t-white/80"
-                      : "border-t border-t-foreground/15 dark:border-t-white/15"),
+                      ? "border-t-2 border-t-white"
+                      : isBlackRegion
+                        ? "border-t border-t-white/20"
+                        : "border-t border-t-black/20"),
                   col > 0 &&
                     (hasLeftRegionBoundary
-                      ? "border-l-2 border-l-foreground/80 dark:border-l-white/80"
-                      : "border-l border-l-foreground/15 dark:border-l-white/15"),
-                  isInteractive ? "cursor-pointer hover:brightness-110" : "cursor-default",
-                  (highlightRow || highlightCol || highlightRegion) &&
-                    !isSelected &&
-                    isPlaying &&
-                    "after:pointer-events-none after:absolute after:inset-0 after:bg-foreground/6 dark:after:bg-white/8",
+                      ? "border-l-2 border-l-white"
+                      : isBlackRegion
+                        ? "border-l border-l-white/20"
+                        : "border-l border-l-black/20"),
+                  isWhiteRegion && !isSelected && "shadow-[inset_0_0_0_1px_rgba(15,23,42,0.28)]",
+                  isBlackRegion && !isSelected && "shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)]",
+                  isInteractive ? "cursor-pointer hover:brightness-105" : "cursor-default",
                   isSelected &&
                     isPlaying &&
-                    "z-10 ring-2 ring-inset ring-pink-500 dark:ring-pink-300",
+                    "z-10 ring-[3px] ring-inset ring-pink-300 shadow-[inset_0_0_0_4px_rgba(131,24,67,0.7)]",
                 )}
               >
                 {hasPig ? (
                   <PigMascot
                     mood={status === "won" ? "celebrate" : "default"}
-                    className={cn(
-                      "relative z-10 h-[78%] w-[78%]",
-                      status === "won"
-                        ? "motion-safe:animate-pig-pop"
-                        : "motion-safe:animate-pig-pop",
-                    )}
+                    className="relative z-10 h-[78%] w-[78%] motion-safe:animate-pig-pop"
                   />
-                ) : showAdjacentBlockIndicator ? (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none relative z-10 flex items-center justify-center rounded-full transition-opacity duration-150",
-                      highlightAdjacent
-                        ? "h-2 w-2 border border-pink-500/75 bg-pink-400/45 dark:border-pink-300/80 dark:bg-pink-300/45"
-                        : "h-1.5 w-1.5 bg-foreground/30 dark:bg-white/35",
-                    )}
-                  />
+                ) : showTail ? (
+                  <PigTailMark className="pointer-events-none relative z-10 h-[48%] w-[48%] max-h-5 max-w-5" />
                 ) : null}
               </button>
             );

@@ -3,15 +3,20 @@ import {
   ASCENDING_LEVELS,
   PANDHIDOKU_ASCENDING_SIZES,
   PANDHIDOKU_DEFAULT_RANDOM_SIZE,
+  PANDHIDOKU_DEFAULT_TAIL_MODE,
   PANDHIDOKU_RANDOM_SIZES,
+  PANDHIDOKU_REGION_COLORS,
   PANDHIDOKU_ROUNDS_PER_SIZE,
+  PANDHIDOKU_TAIL_MODE_OPTIONS,
   PANDHIDOKU_TOTAL_LEVELS,
   formatElapsedTime,
   getAscendingLevelSpec,
+  getRegionColorToken,
 } from "@/lib/fyugos/pandhidoku/config";
 import { analyzeDifficulty } from "@/lib/fyugos/pandhidoku/difficulty";
 import {
   PANDHIDOKU_FEEDBACK,
+  computeAutomaticTailCells,
   createInitialSessionState,
   getPublicPuzzleSnapshot,
   isCellBlockedByAdjacentPig,
@@ -359,14 +364,28 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
       ),
     ).toBe(true);
 
-    // Restart with active progress requires confirmation and does NOT advance ascending level
+    // Restart with active progress requires confirmation, preserves exact puzzle, clears pigs & tails, and does NOT advance level
+    state = pandhidokuReducer(state, { type: "set-tail-mode", tailMode: "manual" }, generators);
+    const nonSolCell = { row: (sol0.row + 2) % 5, col: (sol0.col + 2) % 5 };
+    state = pandhidokuReducer(
+      state,
+      { type: "toggle-manual-tail", row: nonSolCell.row, col: nonSolCell.col },
+      generators,
+    );
+    expect(state.activePuzzle!.manualTails).toHaveLength(1);
+
     state = pandhidokuReducer(state, { type: "request-restart" }, generators);
     expect(state.pendingConfirmation).toEqual({ type: "restart" });
     state = pandhidokuReducer(state, { type: "confirm-pending" }, generators);
     expect(state.ascendingCurrentLevel).toBe(1);
     expect(state.ascendingHighestUnlockedLevel).toBe(1);
     expect(state.activePuzzle!.placements).toHaveLength(0);
-    expect(state.activePuzzle!.puzzle.id).not.toBe(firstPuzzle.id);
+    expect(state.activePuzzle!.manualTails).toHaveLength(0);
+    expect(state.activePuzzle!.hasStartedTimer).toBe(false);
+    // Restart preserves exact same puzzle ID, regions, and solution
+    expect(state.activePuzzle!.puzzle.id).toBe(firstPuzzle.id);
+    expect(state.activePuzzle!.puzzle.regions).toEqual(firstPuzzle.regions);
+    expect(state.activePuzzle!.puzzle.solution).toEqual(firstPuzzle.solution);
 
     // Solve Level 1 -> unlocks Level 2 immediately, does NOT auto-advance until next-ascending-level
     const lvl1Sol = state.activePuzzle!.puzzle.solution;
@@ -388,10 +407,26 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
     state = pandhidokuReducer(state, { type: "next-ascending-level" }, generators);
     expect(state.ascendingCurrentLevel).toBe(2);
 
-    // Random Grid mode independence: playing Random Grid 9x9 does not touch Ascending level 2
+    // Random mode independence: playing Random 9x9 does not touch Levels progress
     state = pandhidokuReducer(state, { type: "start-random", size: 9 }, generators);
     expect(state.activeMode).toBe("random");
     expect(state.activePuzzle!.puzzle.size).toBe(9);
+    const rndPuzzleBeforeRestart = state.activePuzzle!.puzzle;
+    state = pandhidokuReducer(
+      state,
+      {
+        type: "place-pig",
+        row: rndPuzzleBeforeRestart.solution[0]!.row,
+        col: rndPuzzleBeforeRestart.solution[0]!.col,
+      },
+      generators,
+    );
+    // Random Restart preserves the exact same Random puzzle
+    state = pandhidokuReducer(state, { type: "request-restart" }, generators);
+    state = pandhidokuReducer(state, { type: "confirm-pending" }, generators);
+    expect(state.activePuzzle!.puzzle.id).toBe(rndPuzzleBeforeRestart.id);
+    expect(state.activePuzzle!.placements).toHaveLength(0);
+
     for (const cell of state.activePuzzle!.puzzle.solution) {
       state = pandhidokuReducer(
         state,
@@ -403,7 +438,7 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
     expect(state.ascendingCurrentLevel).toBe(2);
     expect(state.ascendingHighestUnlockedLevel).toBe(2);
 
-    // Go Again retains 9x9 and generates a new puzzle
+    // Go Again retains 9x9 and generates a brand new puzzle
     const prevRndId = state.activePuzzle!.puzzle.id;
     state = pandhidokuReducer(state, { type: "go-again-random" }, generators);
     expect(state.activePuzzle!.puzzle.size).toBe(9);
@@ -422,6 +457,7 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
       activePuzzle: {
         puzzle: lvl49Puzzle,
         placements: [],
+        manualTails: [],
         status: "playing",
         hasStartedTimer: false,
         lastFeedback: null,
@@ -451,5 +487,100 @@ describe("Pandhidoku Random Grid generation and gameplay reducer", () => {
     expect(formatElapsedTime(75)).toBe("01:15");
     expect(analyzeDifficulty(lvl49Puzzle.regions, 11).score).toBeGreaterThan(0);
     expect(sol1).toBeDefined();
+  });
+
+  it("enforces standardized 11-color palette priority order, cycling, and canonical region-to-color mapping", () => {
+    expect(PANDHIDOKU_REGION_COLORS).toHaveLength(11);
+    expect(PANDHIDOKU_REGION_COLORS.map((color) => [color.name, color.hex])).toEqual([
+      ["Red", "#EF4444"],
+      ["Blue", "#2563EB"],
+      ["Green", "#16A34A"],
+      ["Yellow", "#EAB308"],
+      ["Pink", "#EC4899"],
+      ["Orange", "#F97316"],
+      ["Grey", "#6B7280"],
+      ["White", "#F3F4F6"],
+      ["Purple", "#9333EA"],
+      ["Light Blue", "#38BDF8"],
+      ["Black", "#171717"],
+    ]);
+
+    // Priority mapping and cycling after 11 regions
+    expect(getRegionColorToken(0).name).toBe("Red");
+    expect(getRegionColorToken(1).name).toBe("Blue");
+    expect(getRegionColorToken(2).name).toBe("Green");
+    expect(getRegionColorToken(10).name).toBe("Black");
+    expect(getRegionColorToken(11).name).toBe("Red");
+    expect(getRegionColorToken(12).name).toBe("Blue");
+
+    // Canonical top-left ordering assigns Region 1 (index 0) at (0,0) -> Red
+    const puzzle = generateUniquePuzzle({ size: 5, seed: "palette-stable" });
+    expect(puzzle.regions[0]![0]).toBe(0);
+    expect(getRegionColorToken(puzzle.regions[0]![0]!).hex).toBe("#EF4444");
+  });
+
+  it("manages Automatic, Manual, and I'm Pro tail modes without leaking solution or modifying puzzle state", () => {
+    expect(PANDHIDOKU_DEFAULT_TAIL_MODE).toBe("automatic");
+    expect(PANDHIDOKU_TAIL_MODE_OPTIONS.map((opt) => opt.label)).toEqual([
+      "Automatic",
+      "Manual",
+      "I'm Pro",
+    ]);
+
+    const puzzle = generateUniquePuzzle({ size: 5, seed: "tails-engine-test" });
+    const sol0 = puzzle.solution[0]!;
+    const autoEmpty = computeAutomaticTailCells(puzzle, []);
+    expect(autoEmpty.size).toBe(0);
+
+    // Placing 1 pig calculates logically invalid cells while excluding the selected cell itself
+    const blockedSampleRow = sol0.row;
+    const blockedSampleCol = (sol0.col + 2) % 5;
+    const autoWithOne = computeAutomaticTailCells(puzzle, [sol0], {
+      row: blockedSampleRow,
+      col: blockedSampleCol,
+    });
+    expect(autoWithOne.has(`${blockedSampleRow}:${blockedSampleCol}`)).toBe(false);
+    expect(autoWithOne.has(`${sol0.row}:${(sol0.col + 1) % 5}`)).toBe(true);
+    expect(autoWithOne.has(`${(sol0.row + 1) % 5}:${sol0.col}`)).toBe(true);
+
+    let state = pandhidokuReducer(
+      createInitialSessionState(),
+      {
+        type: "start-ascending",
+      },
+      {
+        generateAscending: () => puzzle,
+        generateRandom: () => puzzle,
+      },
+    );
+
+    // Place a pig, switch to Manual, mark a manual tail, then switch to I'm Pro
+    state = pandhidokuReducer(state, { type: "place-pig", row: sol0.row, col: sol0.col });
+    state = pandhidokuReducer(state, { type: "set-tail-mode", tailMode: "manual" });
+    expect(state.activePuzzle!.placements).toEqual([sol0]);
+    expect(state.activePuzzle!.hasStartedTimer).toBe(true);
+
+    const markRow = (sol0.row + 2) % 5;
+    const markCol = (sol0.col + 2) % 5;
+    state = pandhidokuReducer(state, { type: "toggle-manual-tail", row: markRow, col: markCol });
+    expect(state.activePuzzle!.manualTails).toEqual([{ row: markRow, col: markCol }]);
+
+    // Toggling again removes the manual tail
+    state = pandhidokuReducer(state, { type: "toggle-manual-tail", row: markRow, col: markCol });
+    expect(state.activePuzzle!.manualTails).toEqual([]);
+
+    // Re-mark then enter I'm Pro -> clears manual tails while preserving pigs & puzzle
+    state = pandhidokuReducer(state, { type: "toggle-manual-tail", row: markRow, col: markCol });
+    state = pandhidokuReducer(state, { type: "set-tail-mode", tailMode: "pro" });
+    expect(state.tailMode).toBe("pro");
+    expect(state.activePuzzle!.manualTails).toEqual([]);
+    expect(state.activePuzzle!.placements).toEqual([sol0]);
+    expect(state.activePuzzle!.puzzle.id).toBe(puzzle.id);
+
+    // Double-tap / clear-cell removes pig or manual tail and ignores empty cells
+    state = pandhidokuReducer(state, { type: "clear-cell", row: sol0.row, col: sol0.col });
+    expect(state.activePuzzle!.placements).toEqual([]);
+    state = pandhidokuReducer(state, { type: "clear-cell", row: 0, col: 0 });
+    expect(state.activePuzzle!.placements).toEqual([]);
   });
 });

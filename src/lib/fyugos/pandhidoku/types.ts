@@ -4,6 +4,8 @@ export type PandhidokuRandomSize = 7 | 8 | 9 | 10 | 11;
 
 export type PandhidokuMode = "ascending" | "random";
 
+export type PandhidokuTailMode = "automatic" | "manual" | "pro";
+
 export type PandhidokuRoundNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type PandhidokuDifficultyTier = 0 | 1 | 2 | 3;
@@ -23,8 +25,8 @@ export interface AscendingLevelSpec {
 export interface RegionColorToken {
   id: number;
   name: string;
-  cellClass: string;
-  swatchClass: string;
+  hex: string;
+  fillColor: string;
 }
 
 export interface DifficultyAnalysis {
@@ -88,6 +90,7 @@ export interface PandhidokuPendingConfirmation {
 export interface PandhidokuActivePuzzleState {
   puzzle: PandhidokuPuzzle;
   placements: readonly CellCoord[];
+  manualTails: readonly CellCoord[];
   status: PandhidokuBoardStatus;
   hasStartedTimer: boolean;
   lastFeedback: string | null;
@@ -97,6 +100,7 @@ export interface PandhidokuSessionState {
   screen: "mode-selection" | "playing";
   selectedModePreview: PandhidokuMode | null;
   activeMode: PandhidokuMode | null;
+  tailMode: PandhidokuTailMode;
   ascendingCurrentLevel: number;
   ascendingHighestUnlockedLevel: number;
   ascendingCompletedLevels: readonly number[];

@@ -3,6 +3,7 @@ import type {
   PandhidokuGridSize,
   PandhidokuRandomSize,
   PandhidokuRoundNumber,
+  PandhidokuTailMode,
   RegionColorToken,
 } from "@/lib/fyugos/pandhidoku/types";
 
@@ -19,6 +20,30 @@ export const PANDHIDOKU_RANDOM_SIZES: readonly PandhidokuRandomSize[] = [7, 8, 9
 
 export const PANDHIDOKU_DEFAULT_RANDOM_SIZE: PandhidokuRandomSize = 7;
 
+export const PANDHIDOKU_DEFAULT_TAIL_MODE: PandhidokuTailMode = "automatic";
+
+export const PANDHIDOKU_TAIL_MODE_OPTIONS: ReadonlyArray<{
+  id: PandhidokuTailMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: "automatic",
+    label: "Automatic",
+    description: "System marks cells where pigs cannot be placed.",
+  },
+  {
+    id: "manual",
+    label: "Manual",
+    description: "Mark your own cells.",
+  },
+  {
+    id: "pro",
+    label: "I'm Pro",
+    description: "No tail hints or annotations.",
+  },
+] as const;
+
 const ROUND_TIER_LABELS: Record<PandhidokuRoundNumber, string> = {
   1: "Gentle",
   2: "Warmup",
@@ -30,7 +55,7 @@ const ROUND_TIER_LABELS: Record<PandhidokuRoundNumber, string> = {
 };
 
 /**
- * Deterministic 49-level ascending progression table:
+ * Deterministic 49-level progression table:
  * Levels 1–7 -> 5x5 ... Levels 43–49 -> 11x11 (7 rounds per grid size).
  */
 export const ASCENDING_LEVELS: readonly AscendingLevelSpec[] = Array.from(
@@ -56,83 +81,39 @@ export const ASCENDING_LEVELS: readonly AscendingLevelSpec[] = Array.from(
 export function getAscendingLevelSpec(level: number): AscendingLevelSpec {
   const normalized = Math.trunc(level);
   if (normalized < 1 || normalized > PANDHIDOKU_TOTAL_LEVELS) {
-    throw new Error(`Invalid Pandhidoku ascending level: ${level}`);
+    throw new Error(`Invalid Pandhidoku level: ${level}`);
   }
   return ASCENDING_LEVELS[normalized - 1]!;
 }
 
 /**
- * Eleven harmonious, accessible region colours designed for both dark and light FYUni surfaces.
- * Intentionally avoids vivid bubblegum-pink backgrounds so the soft pink pig mascot always stands out.
+ * Standardized 11-color Pandhidoku region palette in exact priority order:
+ * Red, Blue, Green, Yellow, Pink, Orange, Grey, White, Purple, Light Blue, Black.
  */
 export const PANDHIDOKU_REGION_COLORS: readonly RegionColorToken[] = [
-  {
-    id: 0,
-    name: "Indigo Mist",
-    cellClass: "bg-indigo-500/18 dark:bg-indigo-500/24",
-    swatchClass: "bg-indigo-500/45",
-  },
-  {
-    id: 1,
-    name: "Sea Teal",
-    cellClass: "bg-teal-500/18 dark:bg-teal-500/22",
-    swatchClass: "bg-teal-500/45",
-  },
-  {
-    id: 2,
-    name: "Warm Amber",
-    cellClass: "bg-amber-500/18 dark:bg-amber-500/22",
-    swatchClass: "bg-amber-500/45",
-  },
-  {
-    id: 3,
-    name: "Sky Blue",
-    cellClass: "bg-sky-500/18 dark:bg-sky-500/22",
-    swatchClass: "bg-sky-500/45",
-  },
-  {
-    id: 4,
-    name: "Emerald",
-    cellClass: "bg-emerald-500/18 dark:bg-emerald-500/22",
-    swatchClass: "bg-emerald-500/45",
-  },
-  {
-    id: 5,
-    name: "Violet Plum",
-    cellClass: "bg-purple-500/18 dark:bg-purple-500/24",
-    swatchClass: "bg-purple-500/45",
-  },
-  {
-    id: 6,
-    name: "Terracotta",
-    cellClass: "bg-orange-500/18 dark:bg-orange-500/22",
-    swatchClass: "bg-orange-500/45",
-  },
-  {
-    id: 7,
-    name: "Meadow Sage",
-    cellClass: "bg-lime-500/18 dark:bg-lime-500/20",
-    swatchClass: "bg-lime-500/45",
-  },
-  {
-    id: 8,
-    name: "Cyan Glacier",
-    cellClass: "bg-cyan-500/18 dark:bg-cyan-500/22",
-    swatchClass: "bg-cyan-500/45",
-  },
-  {
-    id: 9,
-    name: "Slate Steel",
-    cellClass: "bg-slate-500/20 dark:bg-slate-400/22",
-    swatchClass: "bg-slate-500/45",
-  },
-  {
-    id: 10,
-    name: "Ochre Gold",
-    cellClass: "bg-yellow-500/18 dark:bg-yellow-500/20",
-    swatchClass: "bg-yellow-500/45",
-  },
+  { id: 0, name: "Red", hex: "#EF4444", fillColor: "rgba(239, 68, 68, 0.8)" },
+  { id: 1, name: "Blue", hex: "#2563EB", fillColor: "rgba(37, 99, 235, 0.82)" },
+  { id: 2, name: "Green", hex: "#16A34A", fillColor: "rgba(22, 163, 74, 0.8)" },
+  { id: 3, name: "Yellow", hex: "#EAB308", fillColor: "rgba(234, 179, 8, 0.82)" },
+  { id: 4, name: "Pink", hex: "#EC4899", fillColor: "rgba(236, 72, 153, 0.8)" },
+  { id: 5, name: "Orange", hex: "#F97316", fillColor: "rgba(249, 115, 22, 0.82)" },
+  { id: 6, name: "Grey", hex: "#6B7280", fillColor: "rgba(107, 114, 128, 0.82)" },
+  { id: 7, name: "White", hex: "#F3F4F6", fillColor: "rgba(243, 244, 246, 0.84)" },
+  { id: 8, name: "Purple", hex: "#9333EA", fillColor: "rgba(147, 51, 234, 0.82)" },
+  { id: 9, name: "Light Blue", hex: "#38BDF8", fillColor: "rgba(56, 189, 248, 0.8)" },
+  { id: 10, name: "Black", hex: "#171717", fillColor: "rgba(23, 23, 23, 0.88)" },
 ] as const;
+
+/**
+ * Resolves the standardized region palette token for a 0-based region ID,
+ * cycling deterministically after 11 regions.
+ */
+export function getRegionColorToken(regionId: number): RegionColorToken {
+  const safeIndex =
+    ((Math.trunc(regionId) % PANDHIDOKU_REGION_COLORS.length) + PANDHIDOKU_REGION_COLORS.length) %
+    PANDHIDOKU_REGION_COLORS.length;
+  return PANDHIDOKU_REGION_COLORS[safeIndex]!;
+}
 
 /**
  * Formats whole elapsed seconds as MM:SS.

@@ -10,7 +10,7 @@
 - **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
 - **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**).
 - **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** (`/fyugos/ultimate-tic-tac-toe`) is the second playable GoLoc Fyugo with **1 Fyudee** (vs alpha-beta AI `O`) and **2 Fyudees** (local pass-and-play) across nine interlocking 3×3 boards.
-- **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Ascending Levels** (49 deterministic rounds from `5×5` to `11×11`) and **Random Grid** (`7×7`–`11×11`), running purely in memory without persistence.
+- **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Levels** (49 deterministic levels from `5×5` to `11×11`) and **Random** (`7×7`–`11×11`), gesture controls (tap tail / long-press pig / double-tap clear), `Automatic` / `Manual` / `I'm Pro` tail modes, a standardized 11-color region palette, and purely in-memory progression without persistence.
 - **izuzu** enables instant guest play using a lightweight, session-only browser identifier (`No login need, just go and have fun`).
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 

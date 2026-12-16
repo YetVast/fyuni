@@ -110,7 +110,7 @@ export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
       "Lightweight izuzu browser-session guest access with zero login barriers",
       "1s2d — Decode the Code with Easy/Medium/Hard (4–6 digits), 7-letter God Mode, live timer, and newest-first history",
       "Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge with 1 Fyudee AI mode and 2 Fyudees local play across nine 3×3 micro boards",
-      "Pandhidoku — The Pig Logic Puzzle with 49 Ascending Levels (5×5 to 11×11), Random Grid mode (7×7 to 11×11), and unique-solution spatial puzzle generation",
+      "Pandhidoku — The Pig Logic Puzzle with 49 Levels (5×5 to 11×11), Random mode (7×7 to 11×11), Automatic/Manual/I'm Pro tail markers, and unique-solution spatial puzzle generation",
     ],
   },
   {

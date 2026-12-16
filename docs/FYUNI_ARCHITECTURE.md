@@ -21,7 +21,7 @@ Key engineering principles followed in V0.1:
 | `/fyugos`                      | `src/app/fyugos/page.tsx`                      | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search                   |
 | `/fyugos/1s2d`                 | `src/app/fyugos/1s2d/page.tsx`                 | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                          |
 | `/fyugos/ultimate-tic-tac-toe` | `src/app/fyugos/ultimate-tic-tac-toe/page.tsx` | Server Shell + Client Console             | Embedded playable **Ultimate Tic-Tac-Toe** Fyugo (`1 Fyudee` / `2 Fyudees`) |
-| `/fyugos/pandhidoku`           | `src/app/fyugos/pandhidoku/page.tsx`           | Server Shell + Client Console             | Embedded playable **Pandhidoku** Fyugo (`Ascending Levels` / `Random Grid`) |
+| `/fyugos/pandhidoku`           | `src/app/fyugos/pandhidoku/page.tsx`           | Server Shell + Client Console             | Embedded playable **Pandhidoku** Fyugo (`Levels` / `Random`)                |
 | `/fyugos/[slug]`               | `src/app/fyugos/[slug]/page.tsx`               | Server Component (`generateStaticParams`) | Fyugo detail view for showcase entries (or redirect for playable)           |
 | `/games`                       | `src/app/games/page.tsx`                       | Server Component (Redirect)               | Redirects legacy `/games` requests to `/fyugos`                             |
 | `/games/[slug]`                | `src/app/games/[slug]/page.tsx`                | Server Component (Redirect)               | Redirects legacy `/games/[slug]` requests to `/fyugos` equivalents          |
@@ -49,8 +49,9 @@ src/
 │   │   │   └── UltimateTicTacToeConsole.tsx # Mode gate, turn status, AI cancellation, outcome UI
 │   │   └── pandhidoku/
 │   │       ├── PigMascot.tsx            # Consistent pink pig mascot SVG across moods
-│   │       ├── PandhidokuBoard.tsx      # Responsive N×N square board, region borders & highlights
-│   │       └── PandhidokuConsole.tsx    # Mode selection, timer, feedback & celebration screens
+│   │       ├── PigTailMark.tsx          # Recognizable curled pig-tail SVG for markers & menu
+│   │       ├── PandhidokuBoard.tsx      # Responsive N×N square board, 11-color palette & gestures
+│   │       └── PandhidokuConsole.tsx    # Simplified rows, tail-mode dropdown & celebration screens
 │   ├── games/                           # Catalogue presentation & discovery
 │   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
 │   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
@@ -134,10 +135,10 @@ Uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) so the centered `<
 ## 8. Pandhidoku Architecture (`src/lib/fyugos/pandhidoku/` & `src/components/fyugos/pandhidoku/`)
 
 - **Solution Generation (`solution.ts`):** Randomized backtracking produces an `N`-row permutation with adjacent column separation `|col(r) - col(r-1)| >= 2`, enforcing 1 pig per row/column and zero orthogonal or diagonal contact.
-- **Organic Region Generation (`regions.ts`):** Multi-source frontier expansion grows `N` non-overlapping, orthogonally connected regions around the solution seeds using mixed compact-anchor and winding target sizes, anti-strip penalties (`rowSpan >= 2 && colSpan >= 2` for regions of size `>= 3`), and neighbor-contrast palette mapping across 11 harmonious hues.
+- **Organic Region Generation & Canonical Palette (`regions.ts` & `config.ts`):** Multi-source frontier expansion grows `N` non-overlapping, orthogonally connected regions around the solution seeds using mixed compact-anchor and winding target sizes and anti-strip penalties (`rowSpan >= 2 && colSpan >= 2` for regions of size `>= 3`). `assignCanonicalRegionOrder` deterministically orders regions `0..N-1` in top-left scan order so regions stably map in priority order to the standardized 11-color high-opacity palette (`Red`, `Blue`, `Green`, `Yellow`, `Pink`, `Orange`, `Grey`, `White`, `Purple`, `Light Blue`, `Black`, cycling modulo 11).
 - **Uniqueness Verification (`solver.ts`):** Exact bitmask + MRV + constraint-propagation solver (`solvePuzzle(..., limit = 2)`) counts valid solutions and aborts immediately once two solutions are found. Zero-solution and multi-solution grids are rejected.
-- **Difficulty Calibration (`difficulty.ts` & `generator.ts`):** `carveUniqueRegions` iteratively eliminates alternate witness solutions via connectivity-preserving boundary transfers with tabu tracking so `S` remains valid and converges quickly up to `11×11`. `analyzeDifficulty` simulates Tier 0 singles, Tier 1 pointing/adjacency-shadow eliminations, Tier 2 row/col/region subsets, and Tier 3 lookahead to calibrate Rounds 1–7 within each Ascending size (`5×5` to `11×11`). Every puzzle stores an internal `seed` for reproducibility while hiding `solution` from public UI projections.
-- **Gameplay, Timer & Zero Persistence (`gameplay.ts`, `PandhidokuConsole.tsx`, `PandhidokuBoard.tsx`):** Enforces concise single-cause placement errors, row/col/region/adjacency selection highlights, `Time: MM:SS` timer starting on first valid placement and stopping on win, `alertdialog` confirmation before discarding active progress on restart/mode change, and strictly in-memory state (zero browser storage or backend calls).
+- **Difficulty Calibration (`difficulty.ts` & `generator.ts`):** `carveUniqueRegions` iteratively eliminates alternate witness solutions via connectivity-preserving boundary transfers with tabu tracking so `S` remains valid and converges quickly up to `11×11`. `analyzeDifficulty` simulates Tier 0 singles, Tier 1 pointing/adjacency-shadow eliminations, Tier 2 row/col/region subsets, and Tier 3 lookahead to calibrate Levels across `5×5`–`11×11`. Every puzzle stores an internal `seed` for reproducibility while hiding `solution` from public UI projections.
+- **Gestures, Tail Modes, Timer & Zero Persistence (`gameplay.ts`, `PandhidokuConsole.tsx`, `PandhidokuBoard.tsx`):** Pointer/touch gesture state separates single tap (mark/toggle manual tail after the double-tap window), long press (place pig), and double tap (clear pig or manual tail) with keyboard fallbacks (`Enter`/`Space`, `t`/`m`, `Delete`/`Backspace`). Tail-mode dropdown switches cleanly among **Automatic** (derives invalid cells from placed pigs without marking `selectedCell` or leaking `solution`), **Manual**, and **I'm Pro** (clears/hides tail annotations). **Restart** clears placed pigs, manual tails, and resets the count-up `00:00` timer (kept count-up with no time limit per product clarification) while preserving the active puzzle and level/Random size; **Go Again** generates a fresh Random puzzle. State lives strictly in React memory with zero browser storage or backend calls.
 
 ## 9. Current Limitations
 

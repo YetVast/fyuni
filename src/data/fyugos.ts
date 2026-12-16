@@ -75,11 +75,11 @@ const RAW_FYUGOS: unknown[] = [
     tagline:
       "Place a pink pig in every row, column, and coloured region without any two pigs touching.",
     description:
-      "A pig-themed spatial logic puzzle with 49 ascending levels (5×5 to 11×11) and fresh random grids.",
+      "A pig-themed spatial logic puzzle with 49 progressive Levels (5×5 to 11×11) and fresh Random boards.",
     seoDescription:
-      "Play Pandhidoku — The Pig Logic Puzzle on FYUni. Place pigs across rows, columns, and irregular coloured regions without touching across 49 ascending levels or random grids.",
+      "Play Pandhidoku — The Pig Logic Puzzle on FYUni. Place pigs across rows, columns, and irregular coloured regions without touching across 49 Levels or Random mode.",
     overview:
-      "Pandhidoku — The Pig Logic Puzzle challenges your spatial deduction across irregularly shaped coloured regions. Place exactly one pink pig in every row, column, and region while keeping all pigs apart—even diagonally—across 49 ascending levels (5×5 to 11×11) or fresh random grids.",
+      "Pandhidoku — The Pig Logic Puzzle challenges your spatial deduction across irregularly shaped coloured regions. Place exactly one pink pig in every row, column, and region while keeping all pigs apart—even diagonally—across 49 Levels (5×5 to 11×11) or fresh Random puzzles.",
     category: "Puzzle",
     categorySlug: "puzzle",
     artwork: "/images/fyugos/pandhidoku.jpg",

@@ -1,5 +1,6 @@
 import {
   PANDHIDOKU_DEFAULT_RANDOM_SIZE,
+  PANDHIDOKU_DEFAULT_TAIL_MODE,
   PANDHIDOKU_TOTAL_LEVELS,
   getAscendingLevelSpec,
 } from "@/lib/fyugos/pandhidoku/config";
@@ -15,6 +16,7 @@ import type {
   PandhidokuPuzzle,
   PandhidokuRandomSize,
   PandhidokuSessionState,
+  PandhidokuTailMode,
   PlacementValidationResult,
   PublicPandhidokuPuzzle,
 } from "@/lib/fyugos/pandhidoku/types";
@@ -174,6 +176,59 @@ export function isCellBlockedByAdjacentPig(
 }
 
 /**
+ * Computes all empty cells where a pig cannot legally be placed based purely on
+ * currently placed pigs and puzzle rules (never reading or exposing the hidden solution).
+ * Excludes the currently selected cell itself per UX requirements.
+ */
+export function computeAutomaticTailCells(
+  puzzle: Pick<PandhidokuPuzzle, "size" | "regions">,
+  placements: readonly CellCoord[],
+  selectedCell: CellCoord | null = null,
+): Set<string> {
+  const blockedKeys = new Set<string>();
+  if (placements.length === 0) {
+    return blockedKeys;
+  }
+
+  const occupiedRows = new Set<number>();
+  const occupiedCols = new Set<number>();
+  const occupiedRegions = new Set<number>();
+  const placedKeys = new Set<string>();
+
+  for (const pig of placements) {
+    occupiedRows.add(pig.row);
+    occupiedCols.add(pig.col);
+    occupiedRegions.add(puzzle.regions[pig.row]![pig.col]!);
+    placedKeys.add(`${pig.row}:${pig.col}`);
+  }
+
+  for (let row = 0; row < puzzle.size; row += 1) {
+    for (let col = 0; col < puzzle.size; col += 1) {
+      const key = `${row}:${col}`;
+      if (placedKeys.has(key)) {
+        continue;
+      }
+      if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
+        continue;
+      }
+
+      const regionId = puzzle.regions[row]![col]!;
+      const invalidByRule =
+        occupiedRows.has(row) ||
+        occupiedCols.has(col) ||
+        occupiedRegions.has(regionId) ||
+        isCellBlockedByAdjacentPig(placements, row, col);
+
+      if (invalidByRule) {
+        blockedKeys.add(key);
+      }
+    }
+  }
+
+  return blockedKeys;
+}
+
+/**
  * Purely creates the initial in-memory session state on the mode-selection screen.
  * No puzzle is generated before the player chooses a mode and presses Start or Go.
  */
@@ -182,6 +237,7 @@ export function createInitialSessionState(): PandhidokuSessionState {
     screen: "mode-selection",
     selectedModePreview: null,
     activeMode: null,
+    tailMode: PANDHIDOKU_DEFAULT_TAIL_MODE,
     ascendingCurrentLevel: 1,
     ascendingHighestUnlockedLevel: 1,
     ascendingCompletedLevels: [],
@@ -195,6 +251,7 @@ export function createInitialSessionState(): PandhidokuSessionState {
 export type PandhidokuAction =
   | { type: "preview-mode"; mode: PandhidokuMode }
   | { type: "select-random-size"; size: PandhidokuRandomSize }
+  | { type: "set-tail-mode"; tailMode: PandhidokuTailMode }
   | { type: "start-ascending" }
   | { type: "select-ascending-level"; level: number }
   | { type: "start-random"; size?: PandhidokuRandomSize }
@@ -204,8 +261,11 @@ export type PandhidokuAction =
   | { type: "place-pig"; row: number; col: number }
   | { type: "remove-pig"; row: number; col: number }
   | { type: "toggle-cell"; row: number; col: number }
+  | { type: "toggle-manual-tail"; row: number; col: number }
+  | { type: "clear-cell"; row: number; col: number }
   | { type: "request-restart" }
   | { type: "request-return-to-modes" }
+  | { type: "request-switch-mode"; mode: PandhidokuMode }
   | { type: "request-random-size-change"; size: PandhidokuRandomSize }
   | { type: "confirm-pending" }
   | { type: "cancel-pending" };
@@ -214,6 +274,7 @@ function createActivePuzzleState(puzzle: PandhidokuPuzzle): PandhidokuActivePuzz
   return {
     puzzle,
     placements: [],
+    manualTails: [],
     status: "playing",
     hasStartedTimer: false,
     lastFeedback: null,
@@ -221,12 +282,24 @@ function createActivePuzzleState(puzzle: PandhidokuPuzzle): PandhidokuActivePuzz
 }
 
 function hasActiveBoardProgress(active: PandhidokuActivePuzzleState | null): boolean {
-  return Boolean(active && active.status === "playing" && active.placements.length > 0);
+  return Boolean(
+    active &&
+    active.status === "playing" &&
+    (active.placements.length > 0 || active.manualTails.length > 0),
+  );
+}
+
+function resolveAscendingTargetLevel(state: PandhidokuSessionState): number {
+  const preferredLevel =
+    state.ascendingCompletedLevels.includes(state.ascendingCurrentLevel) && !state.ascendingMastered
+      ? state.ascendingHighestUnlockedLevel
+      : state.ascendingCurrentLevel;
+  return Math.min(Math.max(1, preferredLevel), state.ascendingHighestUnlockedLevel);
 }
 
 /**
- * Pure in-memory state machine managing mode selection, ascending progression, random grids,
- * placement validation, restart confirmation, and completion transitions.
+ * Pure in-memory state machine managing mode selection, Levels progression, Random mode,
+ * tail modes (Automatic/Manual/I'm Pro), placement validation, restart, and completion states.
  */
 export function pandhidokuReducer(
   state: PandhidokuSessionState,
@@ -246,16 +319,25 @@ export function pandhidokuReducer(
         randomSelectedSize: action.size,
       };
 
+    case "set-tail-mode": {
+      const nextManualTails =
+        action.tailMode === "pro" && state.activePuzzle
+          ? []
+          : (state.activePuzzle?.manualTails ?? []);
+      return {
+        ...state,
+        tailMode: action.tailMode,
+        activePuzzle: state.activePuzzle
+          ? {
+              ...state.activePuzzle,
+              manualTails: nextManualTails,
+            }
+          : null,
+      };
+    }
+
     case "start-ascending": {
-      const preferredLevel =
-        state.ascendingCompletedLevels.includes(state.ascendingCurrentLevel) &&
-        !state.ascendingMastered
-          ? state.ascendingHighestUnlockedLevel
-          : state.ascendingCurrentLevel;
-      const targetLevel = Math.min(
-        Math.max(1, preferredLevel),
-        state.ascendingHighestUnlockedLevel,
-      );
+      const targetLevel = resolveAscendingTargetLevel(state);
       const spec = getAscendingLevelSpec(targetLevel);
       const puzzle = generators.generateAscending(spec.level);
       return {
@@ -375,6 +457,9 @@ export function pandhidokuReducer(
         ...active.placements,
         { row: action.row, col: action.col },
       ];
+      const nextManualTails = active.manualTails.filter(
+        (cell) => !(cell.row === action.row && cell.col === action.col),
+      );
       const solved = isPuzzleSolved(active.puzzle, nextPlacements);
 
       let nextHighest = state.ascendingHighestUnlockedLevel;
@@ -401,6 +486,7 @@ export function pandhidokuReducer(
         activePuzzle: {
           ...active,
           placements: nextPlacements,
+          manualTails: nextManualTails,
           status: solved ? "won" : "playing",
           hasStartedTimer: true,
           lastFeedback: null,
@@ -452,6 +538,89 @@ export function pandhidokuReducer(
       );
     }
 
+    case "toggle-manual-tail": {
+      const active = state.activePuzzle;
+      if (
+        !active ||
+        active.status !== "playing" ||
+        state.pendingConfirmation ||
+        state.tailMode !== "manual"
+      ) {
+        return state;
+      }
+
+      const size = active.puzzle.size;
+      if (
+        !Number.isInteger(action.row) ||
+        !Number.isInteger(action.col) ||
+        action.row < 0 ||
+        action.row >= size ||
+        action.col < 0 ||
+        action.col >= size
+      ) {
+        return state;
+      }
+
+      const hasPig = active.placements.some(
+        (cell) => cell.row === action.row && cell.col === action.col,
+      );
+      if (hasPig) {
+        return state;
+      }
+
+      const hasManualTail = active.manualTails.some(
+        (cell) => cell.row === action.row && cell.col === action.col,
+      );
+      const nextManualTails = hasManualTail
+        ? active.manualTails.filter((cell) => !(cell.row === action.row && cell.col === action.col))
+        : [...active.manualTails, { row: action.row, col: action.col }];
+
+      return {
+        ...state,
+        activePuzzle: {
+          ...active,
+          manualTails: nextManualTails,
+          lastFeedback: null,
+        },
+      };
+    }
+
+    case "clear-cell": {
+      const active = state.activePuzzle;
+      if (!active || active.status !== "playing" || state.pendingConfirmation) {
+        return state;
+      }
+
+      const hasPig = active.placements.some(
+        (cell) => cell.row === action.row && cell.col === action.col,
+      );
+      if (hasPig) {
+        return pandhidokuReducer(
+          state,
+          { type: "remove-pig", row: action.row, col: action.col },
+          generators,
+        );
+      }
+
+      const hasManualTail = active.manualTails.some(
+        (cell) => cell.row === action.row && cell.col === action.col,
+      );
+      if (!hasManualTail) {
+        return state;
+      }
+
+      return {
+        ...state,
+        activePuzzle: {
+          ...active,
+          manualTails: active.manualTails.filter(
+            (cell) => !(cell.row === action.row && cell.col === action.col),
+          ),
+          lastFeedback: null,
+        },
+      };
+    }
+
     case "request-restart": {
       const active = state.activePuzzle;
       if (!active || !state.activeMode) {
@@ -465,13 +634,10 @@ export function pandhidokuReducer(
         };
       }
 
-      const nextPuzzle =
-        state.activeMode === "ascending"
-          ? generators.generateAscending(state.ascendingCurrentLevel)
-          : generators.generateRandom(state.randomSelectedSize);
+      // Restart preserves the exact same puzzle, region layout, solution, and level/size
       return {
         ...state,
-        activePuzzle: createActivePuzzleState(nextPuzzle),
+        activePuzzle: createActivePuzzleState(active.puzzle),
         pendingConfirmation: null,
       };
     }
@@ -490,6 +656,22 @@ export function pandhidokuReducer(
         activePuzzle: null,
         pendingConfirmation: null,
       };
+    }
+
+    case "request-switch-mode": {
+      if (action.mode === state.activeMode) {
+        return state.pendingConfirmation ? { ...state, pendingConfirmation: null } : state;
+      }
+      if (hasActiveBoardProgress(state.activePuzzle)) {
+        return {
+          ...state,
+          pendingConfirmation: { type: "switch-mode", targetMode: action.mode },
+        };
+      }
+      if (action.mode === "ascending") {
+        return pandhidokuReducer(state, { type: "start-ascending" }, generators);
+      }
+      return pandhidokuReducer(state, { type: "start-random" }, generators);
     }
 
     case "request-random-size-change": {
@@ -526,13 +708,13 @@ export function pandhidokuReducer(
       }
 
       if (state.pendingConfirmation.type === "restart") {
-        const nextPuzzle =
-          state.activeMode === "ascending"
-            ? generators.generateAscending(state.ascendingCurrentLevel)
-            : generators.generateRandom(state.randomSelectedSize);
+        if (!state.activePuzzle) {
+          return { ...state, pendingConfirmation: null };
+        }
+        // Restart clears pigs + manual tails + resets timer while preserving exact puzzle
         return {
           ...state,
-          activePuzzle: createActivePuzzleState(nextPuzzle),
+          activePuzzle: createActivePuzzleState(state.activePuzzle.puzzle),
           pendingConfirmation: null,
         };
       }
@@ -550,6 +732,32 @@ export function pandhidokuReducer(
 
       if (state.pendingConfirmation.type === "fresh-run") {
         return pandhidokuReducer(state, { type: "start-fresh-ascending-run" }, generators);
+      }
+
+      if (state.pendingConfirmation.targetMode === "ascending") {
+        const targetLevel = resolveAscendingTargetLevel(state);
+        const puzzle = generators.generateAscending(targetLevel);
+        return {
+          ...state,
+          screen: "playing",
+          selectedModePreview: "ascending",
+          activeMode: "ascending",
+          ascendingCurrentLevel: targetLevel,
+          activePuzzle: createActivePuzzleState(puzzle),
+          pendingConfirmation: null,
+        };
+      }
+
+      if (state.pendingConfirmation.targetMode === "random") {
+        const puzzle = generators.generateRandom(state.randomSelectedSize);
+        return {
+          ...state,
+          screen: "playing",
+          selectedModePreview: "random",
+          activeMode: "random",
+          activePuzzle: createActivePuzzleState(puzzle),
+          pendingConfirmation: null,
+        };
       }
 
       return {

@@ -2,10 +2,10 @@ import { getAscendingLevelSpec } from "@/lib/fyugos/pandhidoku/config";
 import { analyzeDifficulty } from "@/lib/fyugos/pandhidoku/difficulty";
 import {
   ORTHOGONAL_DIRS,
+  assignCanonicalRegionOrder,
   generateOrganicRegions,
   hasLinearStripRegion,
   isRegionConnected,
-  remapRegionsForColorContrast,
 } from "@/lib/fyugos/pandhidoku/regions";
 import { createPuzzleSeed, createSeededRng, type SeededRng } from "@/lib/fyugos/pandhidoku/rng";
 import { generateSolution, solutionsEqual } from "@/lib/fyugos/pandhidoku/solution";
@@ -326,7 +326,7 @@ export function generateUniquePuzzle(options: GenerateCandidateOptions): Pandhid
       continue;
     }
 
-    const remapped = remapRegionsForColorContrast(carved, size, solution);
+    const remapped = assignCanonicalRegionOrder(carved, size, solution);
     const difficulty = analyzeDifficulty(remapped.regions, size, remapped.solution);
 
     return {
@@ -351,7 +351,7 @@ export function generateUniquePuzzle(options: GenerateCandidateOptions): Pandhid
     });
     const carved = carveUniqueRegions(size, solution, organic, subRng, 1);
     if (carved) {
-      const remapped = remapRegionsForColorContrast(carved, size, solution);
+      const remapped = assignCanonicalRegionOrder(carved, size, solution);
       const difficulty = analyzeDifficulty(remapped.regions, size, remapped.solution);
       return {
         id: subSeed,
