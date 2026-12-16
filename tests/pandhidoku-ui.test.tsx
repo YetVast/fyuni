@@ -108,28 +108,26 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     const tracker = createDeterministicGenerators();
     const { container } = render(<PandhidokuConsole generators={tracker.generators} />);
 
-    // Standardized YVS yellow centered title row
+    // Standardized YVS yellow centered title row with Indigo-Violet border
     const heading = screen.getByRole("heading", { level: 1, name: "Pandhidoku" });
     expect(heading).toBeInTheDocument();
-    expect(heading).toHaveClass("text-yetvast-yellow");
+    expect(heading).toHaveClass("text-yetvast-yellow", "border-yetvast-indigo");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("The Pig Logic Puzzle")).toBeInTheDocument();
 
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
     expect(infoBtn).toHaveClass("justify-self-end");
     fireEvent.click(infoBtn);
-    expect(screen.getByText("How to Play")).toBeInTheDocument();
-    expect(screen.getByText(/Single tap: Mark or toggle a pig tail/i)).toBeInTheDocument();
-    expect(screen.getByText(/Long press: Place a pig/i)).toBeInTheDocument();
-    expect(screen.getByText(/Double tap: Clear cell/i)).toBeInTheDocument();
-    expect(screen.getByText(/Automatic:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Manual:/i)).toBeInTheDocument();
-    expect(screen.getByText(/I'm Pro:/i)).toBeInTheDocument();
+    const howToPlayTitle = screen.getByText("How to Play");
+    expect(howToPlayTitle).toBeInTheDocument();
 
-    // Info popup includes compact 5x-10x region opacity selector defaulting to 8x
+    // Region Opacity selector is at the top of the How to Play popup, defaulting to 5x with 2x-10x options
     const opacitySelect = screen.getByLabelText("Region color opacity") as HTMLSelectElement;
-    expect(opacitySelect.value).toBe("8x");
+    expect(opacitySelect.value).toBe("5x");
     expect(Array.from(opacitySelect.options).map((o) => o.text)).toEqual([
+      "2x",
+      "3x",
+      "4x",
       "5x",
       "6x",
       "7x",
@@ -137,6 +135,25 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
       "9x",
       "10x",
     ]);
+    const controlsHeader = screen.getByText("Controls");
+    const tailModesHeader = screen.getByText("Tail Modes");
+    const rulesItem = screen.getByText(/No touching:/i);
+    expect(
+      opacitySelect.compareDocumentPosition(rulesItem) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      rulesItem.compareDocumentPosition(controlsHeader) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      controlsHeader.compareDocumentPosition(tailModesHeader) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(screen.getByText(/Single tap: Mark or toggle a pig tail/i)).toBeInTheDocument();
+    expect(screen.getByText(/Long press: Place a pig/i)).toBeInTheDocument();
+    expect(screen.getByText(/Double tap: Clear cell/i)).toBeInTheDocument();
+    expect(screen.getByText(/Automatic:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Manual:/i)).toBeInTheDocument();
+    expect(screen.getByText(/I'm Pro:/i)).toBeInTheDocument();
 
     fireEvent.click(infoBtn);
     expect(screen.queryByText("How to Play")).not.toBeInTheDocument();
@@ -225,12 +242,16 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(tailBtnDefault).toBeInTheDocument();
     expect(tailBtnDefault).toHaveTextContent(""); // Manual displays tail icon only
 
-    // Control row: Restart (left), 0/5 centered (no "Pigs"), 00:00 right-aligned (no "Time")
+    // Control row: Restart + Reveal (left), 0/5 centered (no "Pigs"), 00:00 right-aligned (no "Time")
     const controlRow = screen.getByLabelText("Pandhidoku controls");
     const restartBtn = within(controlRow).getByRole("button", { name: "Restart" });
+    const revealBtn = within(controlRow).getByRole("button", { name: "Reveal" });
     const pigCountEl = screen.getByTestId("pandhidoku-pig-count");
     const timerEl = screen.getByTestId("pandhidoku-timer");
-    expect(restartBtn).toHaveClass("justify-self-start");
+    expect(restartBtn.parentElement).toHaveClass("justify-self-start");
+    expect(
+      restartBtn.compareDocumentPosition(revealBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(pigCountEl).toHaveClass("justify-self-center");
     expect(pigCountEl).toHaveTextContent("0/5");
     expect(timerEl).toHaveClass("justify-self-end");
@@ -247,10 +268,10 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
       screen.getByText("Tap to mark a tail · Long press to place a pig · Double tap to clear"),
     ).toBeInTheDocument();
 
-    // Standardized palette colors applied in exact order with white region boundaries, 8x default opacity, and zero row/col highlights
+    // Standardized palette colors applied in exact order with white region boundaries, 5x default opacity, and zero row/col highlights
     const gridEl = document.querySelector('[role="grid"]')!;
     expect(gridEl).toHaveClass("border-2", "border-white");
-    expect(gridEl).toHaveAttribute("data-opacity-level", "8x");
+    expect(gridEl).toHaveAttribute("data-opacity-level", "5x");
 
     const firstCell = getBoardCell(0, 0);
     expect(firstCell).toHaveAttribute("data-region", "0");
@@ -283,11 +304,12 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(targetCell.querySelector('circle[stroke-width="3"]')).not.toBeNull();
     expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
 
-    // Changing region opacity via Info popup updates board opacity immediately without altering pigs or puzzle
+    // Changing region opacity via Info popup updates board opacity immediately without altering pigs, borders, or puzzle
     fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
-    fireEvent.change(screen.getByLabelText("Region color opacity"), { target: { value: "5x" } });
-    expect(gridEl).toHaveAttribute("data-opacity-level", "5x");
+    fireEvent.change(screen.getByLabelText("Region color opacity"), { target: { value: "2x" } });
+    expect(gridEl).toHaveAttribute("data-opacity-level", "2x");
     expect(firstCell.style.backgroundColor).not.toBe(initialBg);
+    expect(gridEl).toHaveClass("border-2", "border-white");
     expect(targetCell).toHaveAttribute("data-has-pig", "true");
     fireEvent.change(screen.getByLabelText("Region color opacity"), { target: { value: "10x" } });
     expect(gridEl).toHaveAttribute("data-opacity-level", "10x");
@@ -637,6 +659,83 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(screen.getByRole("radio", { name: /Levels/i })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Random/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
+    expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
+  });
+
+  it("confirms Reveal before ending the round, displays a distinct revealed state, locks the board, and supports Restart", () => {
+    vi.useFakeTimers();
+
+    const fixedLevel1 = generateUniquePuzzle({
+      size: 5,
+      seed: "reveal-test-lvl1",
+      levelSpec: getAscendingLevelSpec(1),
+    });
+
+    const generators = {
+      generateAscending: () => fixedLevel1,
+      generateRandom: (size: PandhidokuRandomSize) =>
+        generateUniquePuzzle({ size, seed: `reveal-rnd-${size}` }),
+    };
+
+    render(<PandhidokuConsole generators={generators} />);
+    fireEvent.click(screen.getByRole("radio", { name: /Levels/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    // Place one valid pig to start timer
+    const sol0 = fixedLevel1.solution[0]!;
+    longPressCell(sol0.row, sol0.col);
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:03");
+
+    // Clicking Reveal opens confirmation dialog without revealing silently
+    fireEvent.click(screen.getByRole("button", { name: "Reveal" }));
+    const confirmDialog = screen.getByRole("alertdialog");
+    expect(
+      within(confirmDialog).getByText(
+        "Are you sure you want to reveal the solution? This will end your current round.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    // Cancel closes dialog without changing game
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("1/5");
+
+    // Confirming Reveal displays full solution, stops timer, locks cells, and renders distinct revealed banner
+    fireEvent.click(screen.getByRole("button", { name: "Reveal" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Reveal" }),
+    );
+
+    expect(screen.getByTestId("pandhidoku-revealed-banner")).toBeInTheDocument();
+    expect(screen.getByText("Solution Revealed")).toBeInTheDocument();
+    expect(screen.queryByText("Puzzle Solved!")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next Level" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("5/5");
+
+    // Every solution cell shows a pig and further interaction is prevented
+    for (const cell of fixedLevel1.solution) {
+      expect(getBoardCell(cell.row, cell.col)).toHaveAttribute("data-has-pig", "true");
+    }
+    doubleTapCell(sol0.row, sol0.col);
+    expect(getBoardCell(sol0.row, sol0.col)).toHaveAttribute("data-has-pig", "true");
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:03");
+
+    // Restart from revealed state clears pigs & resets timer on the same puzzle
+    const controlRow = screen.getByLabelText("Pandhidoku controls");
+    fireEvent.click(within(controlRow).getByRole("button", { name: "Restart" }));
+    expect(screen.queryByTestId("pandhidoku-revealed-banner")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pandhidoku-pig-count")).toHaveTextContent("0/5");
+    expect(screen.getByTestId("pandhidoku-timer")).toHaveTextContent("00:00");
     expect(screen.getByText("Level 1 / 49")).toBeInTheDocument();
   });
 });

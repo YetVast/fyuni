@@ -6,7 +6,7 @@ export type PandhidokuMode = "ascending" | "random";
 
 export type PandhidokuTailMode = "automatic" | "manual" | "pro";
 
-export type PandhidokuOpacityLevel = "5x" | "6x" | "7x" | "8x" | "9x" | "10x";
+export type PandhidokuOpacityLevel = "2x" | "3x" | "4x" | "5x" | "6x" | "7x" | "8x" | "9x" | "10x";
 
 export type PandhidokuRoundNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -82,10 +82,10 @@ export type PlacementValidationResult =
       message: string;
     };
 
-export type PandhidokuBoardStatus = "playing" | "won";
+export type PandhidokuBoardStatus = "playing" | "won" | "revealed";
 
 export interface PandhidokuPendingConfirmation {
-  type: "restart" | "switch-mode" | "change-random-size" | "fresh-run";
+  type: "restart" | "reveal" | "switch-mode" | "change-random-size" | "fresh-run";
   targetMode?: PandhidokuMode | null;
   targetRandomSize?: PandhidokuRandomSize;
 }

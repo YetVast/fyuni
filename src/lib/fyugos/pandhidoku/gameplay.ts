@@ -264,6 +264,7 @@ export type PandhidokuAction =
   | { type: "toggle-manual-tail"; row: number; col: number }
   | { type: "clear-cell"; row: number; col: number }
   | { type: "request-restart" }
+  | { type: "request-reveal" }
   | { type: "request-return-to-modes" }
   | { type: "request-switch-mode"; mode: PandhidokuMode }
   | { type: "request-random-size-change"; size: PandhidokuRandomSize }
@@ -642,6 +643,18 @@ export function pandhidokuReducer(
       };
     }
 
+    case "request-reveal": {
+      const active = state.activePuzzle;
+      if (!active || !state.activeMode || active.status !== "playing") {
+        return state;
+      }
+
+      return {
+        ...state,
+        pendingConfirmation: { type: "reveal" },
+      };
+    }
+
     case "request-return-to-modes": {
       if (hasActiveBoardProgress(state.activePuzzle)) {
         return {
@@ -715,6 +728,23 @@ export function pandhidokuReducer(
         return {
           ...state,
           activePuzzle: createActivePuzzleState(state.activePuzzle.puzzle),
+          pendingConfirmation: null,
+        };
+      }
+
+      if (state.pendingConfirmation.type === "reveal") {
+        if (!state.activePuzzle) {
+          return { ...state, pendingConfirmation: null };
+        }
+        return {
+          ...state,
+          activePuzzle: {
+            ...state.activePuzzle,
+            placements: state.activePuzzle.puzzle.solution,
+            manualTails: [],
+            status: "revealed",
+            lastFeedback: null,
+          },
           pendingConfirmation: null,
         };
       }

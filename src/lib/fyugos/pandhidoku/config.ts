@@ -23,13 +23,16 @@ export const PANDHIDOKU_DEFAULT_RANDOM_SIZE: PandhidokuRandomSize = 7;
 
 export const PANDHIDOKU_DEFAULT_TAIL_MODE: PandhidokuTailMode = "manual";
 
-export const PANDHIDOKU_DEFAULT_OPACITY_LEVEL: PandhidokuOpacityLevel = "8x";
+export const PANDHIDOKU_DEFAULT_OPACITY_LEVEL: PandhidokuOpacityLevel = "5x";
 
 export const PANDHIDOKU_OPACITY_LEVELS: ReadonlyArray<{
   id: PandhidokuOpacityLevel;
   label: string;
   alpha: number;
 }> = [
+  { id: "2x", label: "2x", alpha: 0.2 },
+  { id: "3x", label: "3x", alpha: 0.3 },
+  { id: "4x", label: "4x", alpha: 0.4 },
   { id: "5x", label: "5x", alpha: 0.5 },
   { id: "6x", label: "6x", alpha: 0.6 },
   { id: "7x", label: "7x", alpha: 0.7 },
@@ -39,6 +42,9 @@ export const PANDHIDOKU_OPACITY_LEVELS: ReadonlyArray<{
 ] as const;
 
 const OPACITY_ALPHA_BY_LEVEL: Record<PandhidokuOpacityLevel, number> = {
+  "2x": 0.2,
+  "3x": 0.3,
+  "4x": 0.4,
   "5x": 0.5,
   "6x": 0.6,
   "7x": 0.7,

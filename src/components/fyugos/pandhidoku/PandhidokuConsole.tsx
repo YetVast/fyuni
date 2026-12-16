@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Eye,
   Lock,
   Play,
   RotateCcw,
@@ -59,6 +60,24 @@ function PandhidokuInstructions({
 }: PandhidokuInstructionsProps) {
   return (
     <div className="space-y-2.5 text-xs leading-relaxed text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 text-[11px] text-foreground">
+        <label htmlFor="pdk-region-opacity" className="font-semibold">
+          Region Opacity
+        </label>
+        <select
+          id="pdk-region-opacity"
+          aria-label="Region color opacity"
+          value={opacityLevel}
+          onChange={(event) => onChangeOpacityLevel(event.target.value as PandhidokuOpacityLevel)}
+          className="h-7 rounded-[var(--radius)] border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {PANDHIDOKU_OPACITY_LEVELS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="flex items-center gap-2.5 rounded-[var(--radius)] border border-pink-400/40 bg-pink-500/10 px-2.5 py-2">
         <PigMascot className="h-8 w-8 shrink-0" />
         <p className="text-[11px] font-medium text-foreground">
@@ -90,24 +109,6 @@ function PandhidokuInstructions({
             <span className="font-semibold">{option.label}:</span> {option.description}
           </p>
         ))}
-      </div>
-      <div className="flex items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 text-[11px] text-foreground">
-        <label htmlFor="pdk-region-opacity" className="font-semibold">
-          Region Opacity
-        </label>
-        <select
-          id="pdk-region-opacity"
-          aria-label="Region color opacity"
-          value={opacityLevel}
-          onChange={(event) => onChangeOpacityLevel(event.target.value as PandhidokuOpacityLevel)}
-          className="h-7 rounded-[var(--radius)] border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {PANDHIDOKU_OPACITY_LEVELS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
       </div>
     </div>
   );
@@ -213,7 +214,7 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
       ? timerState.seconds
       : 0;
 
-  useFyugoExitGuard(sessionState.screen === "playing");
+  useFyugoExitGuard(sessionState.screen === "playing" && activePuzzle?.status === "playing");
 
   const timerRunning = Boolean(
     activePuzzle && activePuzzle.status === "playing" && activePuzzle.hasStartedTimer,
@@ -239,11 +240,11 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
   const handleRestartRequest = () => {
     if (
       activePuzzle &&
-      activePuzzle.status === "playing" &&
-      activePuzzle.placements.length === 0 &&
-      activePuzzle.manualTails.length === 0
+      (activePuzzle.status !== "playing" ||
+        (activePuzzle.placements.length === 0 && activePuzzle.manualTails.length === 0))
     ) {
       setTimerState({ puzzleId: activePuzzleId, seconds: 0 });
+      setSelection(null);
     }
     dispatch({ type: "request-restart" });
   };
@@ -251,6 +252,8 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
   const handleConfirmPending = () => {
     if (sessionState.pendingConfirmation?.type === "restart") {
       setTimerState({ puzzleId: activePuzzleId, seconds: 0 });
+      setSelection(null);
+    } else if (sessionState.pendingConfirmation?.type === "reveal") {
       setSelection(null);
     }
     dispatch({ type: "confirm-pending" });
@@ -524,6 +527,8 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
 
   const { puzzle, placements, manualTails, status, lastFeedback } = activePuzzle;
   const isWon = status === "won";
+  const isRevealed = status === "revealed";
+  const isRoundEnded = isWon || isRevealed;
   const isLevelsMode = sessionState.activeMode === "ascending";
   const levelSpec = puzzle.levelSpec ?? getAscendingLevelSpec(sessionState.ascendingCurrentLevel);
 
@@ -564,21 +569,35 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         </div>
       </div>
 
-      {/* Row 2 — Restart (left) | Pig count (center) | Timer (right) */}
+      {/* Row 2 — Restart + Reveal (left) | Pig count (center) | Timer (right) */}
       <div
         aria-label="Pandhidoku controls"
         className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
       >
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={handleRestartRequest}
-          className="h-8 justify-self-start px-2.5"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Restart</span>
-        </Button>
+        <div className="flex items-center gap-1.5 justify-self-start">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleRestartRequest}
+            className="h-8 px-2 sm:px-2.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Restart</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={status !== "playing"}
+            onClick={() => dispatch({ type: "request-reveal" })}
+            className="h-8 px-2 sm:px-2.5"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reveal</span>
+          </Button>
+        </div>
 
         <span
           aria-label={`Placed pigs ${placements.length} of ${puzzle.size}`}
@@ -613,27 +632,49 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
               <p id="pdk-confirm-heading" className="text-xs font-semibold text-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
                   ? "Restart current puzzle?"
-                  : "Return to mode selection?"}
+                  : sessionState.pendingConfirmation.type === "reveal"
+                    ? "Reveal solution?"
+                    : "Return to mode selection?"}
               </p>
               <p className="text-xs text-muted-foreground">
                 {sessionState.pendingConfirmation.type === "restart"
                   ? "Clear placed pigs and tail marks and restart this puzzle?"
-                  : "Discard current board progress on this puzzle?"}
+                  : sessionState.pendingConfirmation.type === "reveal"
+                    ? "Are you sure you want to reveal the solution? This will end your current round."
+                    : "Discard current board progress on this puzzle?"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="primary" size="sm" onClick={handleConfirmPending}>
-              Confirm
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => dispatch({ type: "cancel-pending" })}
-            >
-              Cancel
-            </Button>
+            {sessionState.pendingConfirmation.type === "reveal" ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => dispatch({ type: "cancel-pending" })}
+                >
+                  Cancel
+                </Button>
+                <Button type="button" variant="primary" size="sm" onClick={handleConfirmPending}>
+                  Reveal
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="primary" size="sm" onClick={handleConfirmPending}>
+                  Confirm
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => dispatch({ type: "cancel-pending" })}
+                >
+                  Cancel
+                </Button>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -736,8 +777,44 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         )
       ) : null}
 
+      {/* Revealed solution banner (distinct from completed celebration) */}
+      {isRevealed ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pandhidoku-revealed-banner"
+          className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-warning bg-warning/10 p-3.5 text-center sm:p-4"
+        >
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-warning" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-foreground">Solution Revealed</h2>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            This round has ended. Restart to replay this puzzle
+            {!isLevelsMode ? ", or select Go Again for a new puzzle" : ""}.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={handleRestartRequest}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Restart</span>
+            </Button>
+            {!isLevelsMode ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => dispatch({ type: "go-again-random" })}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Go Again</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* Concise gesture instruction & validation feedback */}
-      {!isWon ? (
+      {!isRoundEnded ? (
         <div className="mx-auto flex min-h-7 w-full max-w-[34rem] items-center justify-center px-1 text-center">
           {lastFeedback ? (
             <div

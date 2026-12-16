@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { FyugoStatusBadge } from "@/components/games/FyugoStatusBadge";
+import { GoIzuzuCardLink } from "@/components/guest/GoIzuzuCardLink";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
@@ -52,9 +53,6 @@ export function FyugoCard({ fyugo, featured = false, priorityImage = false }: Fy
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-medium text-muted-foreground">
-              {fyugo.code}
-            </span>
             <Badge tone="neutral">{fyugo.category}</Badge>
           </div>
           <div className="flex items-center gap-1.5">
@@ -77,7 +75,11 @@ export function FyugoCard({ fyugo, featured = false, priorityImage = false }: Fy
       </CardContent>
 
       <CardFooter>
-        <span className="font-mono text-xs text-muted-foreground">{fyugo.playerMode}</span>
+        {goLocEligible ? (
+          <GoIzuzuCardLink href={href} fyugoName={displayName} />
+        ) : (
+          <span className="font-mono text-xs text-muted-foreground">{fyugo.playerMode}</span>
+        )}
         <Link
           href={href}
           className={cn(

@@ -4,6 +4,7 @@ import ExploreFyugosPage from "@/app/fyugos/page";
 import LegacyGamesRedirectPage from "@/app/games/page";
 import { FyugoExplorer } from "@/components/games/FyugoExplorer";
 import { getAllFyugos } from "@/data/fyugos";
+import { getExistingIzuzuSession } from "@/lib/guest-session";
 
 describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
   it("renders Explore Fyugos without Categories section or Featured Only toggle", () => {
@@ -15,12 +16,21 @@ describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
     expect(screen.queryByRole("button", { name: /Featured Only/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Instant Guest Access/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Go as izuzu/i })).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bFYU-\d+\b/);
+    expect(container.textContent).not.toMatch(/Guest Play/i);
     expect(screen.getByAltText(/code-breaking slot machine/i)).toHaveAttribute(
       "src",
       "/images/fyugos/1s2d.jpg",
     );
     expect(container.textContent).not.toMatch(/FYUniverse/i);
     expect(container.textContent).not.toMatch(/\b(game|games)\b/i);
+
+    // Embedded playable Fyugos show Go izuzu action and establish izuzu session on click
+    const goIzuzu1s2d = screen.getByRole("link", { name: "Go izuzu: 1s2d — Decode the Code" });
+    expect(goIzuzu1s2d).toHaveAttribute("href", "/fyugos/1s2d");
+    expect(goIzuzu1s2d).toHaveTextContent("Go izuzu");
+    fireEvent.click(goIzuzu1s2d);
+    expect(getExistingIzuzuSession()?.displayName).toBe("izuzu");
 
     const goLocButton = screen.getByRole("button", { name: /GoLoc/i });
     fireEvent.click(goLocButton);

@@ -30,10 +30,10 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
   it("renders standardized centered title row, far-right Info popover, mode selection, and Go gate without Exit/izuzu controls", () => {
     render(<UltimateTicTacToePage />);
 
-    // Standardized YVS yellow centered title row
+    // Standardized YVS yellow centered title row with Indigo-Violet border
     const heading = screen.getByRole("heading", { level: 1, name: "Ultimate Tic-Tac-Toe" });
     expect(heading).toBeInTheDocument();
-    expect(heading).toHaveClass("text-yetvast-yellow");
+    expect(heading).toHaveClass("text-yetvast-yellow", "border-yetvast-indigo");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("The Ultimate Strategy Challenge")).toBeInTheDocument();
 

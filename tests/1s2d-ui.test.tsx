@@ -21,10 +21,10 @@ describe("1s2d refined interface and gameplay", () => {
     vi.spyOn(engine, "generateSecretCode").mockReturnValue("7391");
     const { container } = render(<OneS2dPage />);
 
-    // Title row: centered YVS yellow title + neutral subtitle, far-right Info button
+    // Standardized YVS yellow centered title row with Indigo-Violet border
     const heading = screen.getByRole("heading", { level: 1, name: "1s2d" });
     expect(heading).toBeInTheDocument();
-    expect(heading).toHaveClass("text-yetvast-yellow");
+    expect(heading).toHaveClass("text-yetvast-yellow", "border-yetvast-indigo");
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("Decode the Code")).toBeInTheDocument();
     const infoBtn = screen.getByRole("button", { name: "Instructions" });

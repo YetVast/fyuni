@@ -26,10 +26,14 @@ describe("FYUni Fyugo Detail page (/fyugos/[slug]) and legacy redirects", () => 
     });
     const { container } = render(view);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Brain Circuit" })).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { level: 1, name: "Brain Circuit" });
+    expect(heading).toBeInTheDocument();
+    expect(heading).toHaveClass("border-yetvast-indigo");
     expect(screen.getByText("Showcase Entry — Coming Soon")).toBeInTheDocument();
     expect(screen.getByText("No (Showcase Entry)")).toBeInTheDocument();
     expect(screen.getByText("Fyugo Information")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bFYU-\d+\b/);
+    expect(container.textContent).not.toMatch(/Guest Play/i);
     expect(container.textContent).not.toMatch(/\b(game|games)\b/i);
 
     const exploreLinks = screen.getAllByRole("link", { name: "Explore Fyugos" });

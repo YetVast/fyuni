@@ -40,7 +40,7 @@ src/
 │   ├── brand/FyuniMark.tsx              # Geometric SVG emblem using YVS Indigo & Yellow tokens
 │   ├── fyugos/                          # Reusable Fyugo layout, exit guard & embedded Fyugo UIs
 │   │   ├── FyugoExitGuard.tsx           # Shared "Leave this Fyugo?" link & Back confirmation
-│   │   ├── FyugoTitleRow.tsx            # Centered #FFFF11 title / neutral subtitle + far-right Info popover
+│   │   ├── FyugoTitleRow.tsx            # Centered #FFFF11 title with #4B0084 border / neutral subtitle + far-right Info popover
 │   │   ├── 1s2d/
 │   │   │   ├── OneS2dConsole.tsx        # Controls, elapsed timer, Decode boxes, Success panel
 │   │   │   └── DecodingTrail.tsx        # Animated newest-first unsuccessful attempts history
@@ -51,14 +51,15 @@ src/
 │   │   └── pandhidoku/
 │   │       ├── PigMascot.tsx            # High-contrast pink pig mascot SVG (~25% thicker outlines)
 │   │       ├── PigTailMark.tsx          # High-contrast curled pig-tail SVG (~25% thicker outlines)
-│   │       ├── PandhidokuBoard.tsx      # Responsive N×N square board, 11-color 5x–10x opacity & gestures
-│   │       └── PandhidokuConsole.tsx    # Static mode row, Manual-default Tail dropdown, Info opacity & celebration UI
+│   │       ├── PandhidokuBoard.tsx      # Responsive N×N square board, 11-color 2x–10x opacity & gestures
+│   │       └── PandhidokuConsole.tsx    # Static mode row, Manual-default Tail dropdown, Reveal confirmation, Info opacity & celebration UI
 │   ├── games/                           # Catalogue presentation & discovery
 │   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
 │   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
 │   │   └── FyugoExplorer.tsx            # GoLoc toggle + search filter bar & empty state
 │   ├── guest/                           # izuzu browser-session guest components
 │   │   ├── useIzuzuSession.ts           # Mount-safe React hook for session-only guest state
+│   │   ├── GoIzuzuCardLink.tsx          # Compact "👻 Go izuzu" card link replacing Guest Play labels
 │   │   └── GoIzuzuButton.tsx            # Compact "👻 Go izuzu" header trigger & popover
 │   ├── layout/                          # SiteHeader, MobileNav, ThemeToggle, SiteFooter
 │   └── ui/                              # Base UI + CVA primitives (Button, Badge, Card, Separator)
@@ -113,7 +114,7 @@ No component duplicates GoLoc eligibility logic or hardcodes separate GoLoc card
 
 ### Reusable Fyugo Header & Exit Confirmation (`FyugoTitleRow` & `FyugoExitGuard`)
 
-- `FyugoTitleRow` uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) rendering the `<h1>` Fyugo title in YVS yellow (`#FFFF11` / `text-yetvast-yellow`) with neutral subtitle text and a far-right `@base-ui/react/popover` Info trigger.
+- `FyugoTitleRow` uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) rendering the `<h1>` Fyugo title in YVS yellow (`#FFFF11` / `text-yetvast-yellow`) framed with a restrained YVS Indigo-Violet (`#4B0084` / `border-yetvast-indigo`) border, neutral subtitle text, and a far-right `@base-ui/react/popover` Info trigger. Detail pages (`/fyugos/[slug]`) apply the same `border-yetvast-indigo` treatment to their `<h1>` title.
 - `FyugoExitGuardProvider` (mounted around header, main content, and footer in `src/app/layout.tsx`) listens to `useFyugoExitGuard(isActive)` from active playable Fyugo consoles and intercepts internal route changes and browser `popstate` back navigation with the shared **Leave this Fyugo?** (`Stay` / `Exit Fyugo`) confirmation dialog without creating navigation traps or promising saved progress.
 
 ### 1s2d Layout & State (`OneS2dConsole` + `game-state.ts`)
@@ -139,7 +140,7 @@ No component duplicates GoLoc eligibility logic or hardcodes separate GoLoc card
 - **Organic Region Generation & Canonical Palette (`regions.ts` & `config.ts`):** Multi-source frontier expansion grows `N` non-overlapping, orthogonally connected regions around the solution seeds using mixed compact-anchor and winding target sizes and anti-strip penalties (`rowSpan >= 2 && colSpan >= 2` for regions of size `>= 3`). `assignCanonicalRegionOrder` deterministically orders regions `0..N-1` in top-left scan order so regions stably map in priority order to the standardized 11-color high-opacity palette (`Red`, `Blue`, `Green`, `Yellow`, `Pink`, `Orange`, `Grey`, `White`, `Purple`, `Light Blue`, `Black`, cycling modulo 11).
 - **Uniqueness Verification (`solver.ts`):** Exact bitmask + MRV + constraint-propagation solver (`solvePuzzle(..., limit = 2)`) counts valid solutions and aborts immediately once two solutions are found. Zero-solution and multi-solution grids are rejected.
 - **Difficulty Calibration (`difficulty.ts` & `generator.ts`):** `carveUniqueRegions` iteratively eliminates alternate witness solutions via connectivity-preserving boundary transfers with tabu tracking so `S` remains valid and converges quickly up to `11×11`. `analyzeDifficulty` simulates Tier 0 singles, Tier 1 pointing/adjacency-shadow eliminations, Tier 2 row/col/region subsets, and Tier 3 lookahead to calibrate Levels across `5×5`–`11×11`. Every puzzle stores an internal `seed` for reproducibility while hiding `solution` from public UI projections.
-- **Gestures, Tail Modes, Opacity & Zero Persistence (`gameplay.ts`, `PandhidokuConsole.tsx`, `PandhidokuBoard.tsx`):** Pointer/touch gesture state separates single tap (mark/toggle manual tail after the double-tap window), long press (place pig), and double tap (clear pig or manual tail) with keyboard fallbacks (`Enter`/`Space`, `t`/`m`, `Delete`/`Backspace`). Row 1 displays `Modes`, static `Levels` (+ `Level X / 49`) or `Random` text, and the right-aligned Tail dropdown (defaulting to **Manual** icon-only, displaying `Auto` for **Automatic** and `Pro` for **I'm Pro**). Row 2 pairs `Restart` (left), centered `k/N` pig count, and right-aligned bare `00:00` count-up timer (no `"Pigs"`/`"Time"` labels or countdown limits). The Info popover includes an in-memory **Region Opacity** `<select>` (`5x`–`10x`, default `8x`) mapped deterministically in `config.ts`, while `PigMascot` and `PigTailMark` apply ~25% thicker `#1A0512` strokes. State lives strictly in React memory with zero browser storage or backend calls.
+- **Gestures, Tail Modes, Reveal, Opacity & Zero Persistence (`gameplay.ts`, `PandhidokuConsole.tsx`, `PandhidokuBoard.tsx`):** Pointer/touch gesture state separates single tap (mark/toggle manual tail after the double-tap window), long press (place pig), and double tap (clear pig or manual tail) with keyboard fallbacks (`Enter`/`Space`, `t`/`m`, `Delete`/`Backspace`). Row 1 displays `Modes`, static `Levels` (+ `Level X / 49`) or `Random` text, and the right-aligned Tail dropdown (defaulting to **Manual** icon-only, displaying `Auto` for **Automatic** and `Pro` for **I'm Pro**). Row 2 pairs `Restart` and `Reveal` (left), centered `k/N` pig count, and right-aligned bare `00:00` count-up timer (no `"Pigs"`/`"Time"` labels or countdown limits). **Reveal** requires alertdialog confirmation (`"Are you sure you want to reveal the solution? This will end your current round."`) before populating solution pigs, transitioning to `"revealed"` status, locking board interactions, and rendering a distinct **Solution Revealed** banner. The Info popover places the in-memory **Region Opacity** `<select>` (`2x`–`10x`, default `5x`) at the top above How to Play, Controls, and Tail Modes, mapped deterministically in `config.ts`, while `PigMascot` and `PigTailMark` apply ~25% thicker `#1A0512` strokes. State lives strictly in React memory with zero browser storage or backend calls.
 
 ## 9. Current Limitations
 

@@ -109,15 +109,12 @@ export default async function FyugoDetailPage({ params }: FyugoDetailPageProps) 
             <div className="space-y-6 lg:col-span-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-medium text-muted-foreground">
-                    {fyugo.code}
-                  </span>
                   <Badge tone="neutral">{fyugo.category}</Badge>
                   {goLocPlayable ? <Badge tone="accent">GoLoc</Badge> : null}
                   <FyugoStatusBadge status={fyugo.status} />
                 </div>
 
-                <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+                <h1 className="inline-block rounded-[var(--radius)] border border-yetvast-indigo px-3.5 py-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                   {displayName}
                 </h1>
                 <p className="text-base leading-relaxed text-muted-foreground">{fyugo.tagline}</p>
