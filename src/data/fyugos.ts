@@ -67,6 +67,35 @@ const RAW_FYUGOS: unknown[] = [
     runtimeTarget: "FYUni Embedded Runtime (GoLoc)",
   },
   {
+    id: "fyugo-pandhidoku",
+    slug: "pandhidoku",
+    code: "FYU-09",
+    name: "Pandhidoku",
+    subtitle: "The Pig Logic Puzzle",
+    tagline:
+      "Place a pink pig in every row, column, and coloured region without any two pigs touching.",
+    description:
+      "A pig-themed spatial logic puzzle with 49 ascending levels (5×5 to 11×11) and fresh random grids.",
+    seoDescription:
+      "Play Pandhidoku — The Pig Logic Puzzle on FYUni. Place pigs across rows, columns, and irregular coloured regions without touching across 49 ascending levels or random grids.",
+    overview:
+      "Pandhidoku — The Pig Logic Puzzle challenges your spatial deduction across irregularly shaped coloured regions. Place exactly one pink pig in every row, column, and region while keeping all pigs apart—even diagonally—across 49 ascending levels (5×5 to 11×11) or fresh random grids.",
+    category: "Puzzle",
+    categorySlug: "puzzle",
+    artwork: "/images/fyugos/pandhidoku.jpg",
+    artworkAlt:
+      "Dark obsidian isometric spatial puzzle grid with glowing irregular indigo-violet, rose-pink, amber, and teal regions and cute pink pig mascot tokens",
+    visualDirection:
+      "Dark obsidian spatial grid with harmonious coloured regions, soft pink accents, and a friendly pink pig mascot",
+    status: "playable",
+    executionMode: "embedded",
+    playableRoute: "/fyugos/pandhidoku",
+    featured: true,
+    playerMode: "izuzu · Guest Play",
+    sessionStyle: "Spatial Logic Grid · Embedded",
+    runtimeTarget: "FYUni Embedded Runtime (GoLoc)",
+  },
+  {
     id: "fyugo-number-nexus",
     slug: "number-nexus",
     code: "FYU-01",

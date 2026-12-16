@@ -7,9 +7,9 @@ FYUni V0.1 is built as a focused **Next.js App Router** application using **Reac
 Key engineering principles followed in V0.1:
 
 - **Simplicity before infrastructure:** Zero database, authentication backend, CMS, or premature multi-game runtime engine.
-- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `UltimateTicTacToeConsole`, `UltimateBoard`, `ThemeToggle`, `MobileNav`, `Button`).
+- **Server Components by default:** Discovery pages and static views render on the server; `"use client"` is isolated to interactive components (`FyugoExplorer`, `IzuzuEntryCard`, `IzuzuBadge`, `FyugoTitleRow`, `OneS2dConsole`, `DecodingTrail`, `UltimateTicTacToeConsole`, `UltimateBoard`, `PandhidokuConsole`, `PandhidokuBoard`, `ThemeToggle`, `MobileNav`, `Button`).
 - **One source of truth:** Catalogue data, GoLoc eligibility, and navigation href resolution live strictly in `src/types/fyugo.ts` and `src/data/fyugos.ts`, while shared Fyugo SEO generation lives in `src/lib/fyugo-metadata.ts`.
-- **Clean separation of game logic and UI:** Both `1s2d` (`src/lib/fyugos/1s2d/`) and `Ultimate Tic-Tac-Toe` (`src/lib/fyugos/ultimate-tic-tac-toe/`) isolate pure game rules, validation, state transitions, and AI search from React presentation components.
+- **Clean separation of game logic and UI:** `1s2d` (`src/lib/fyugos/1s2d/`), `Ultimate Tic-Tac-Toe` (`src/lib/fyugos/ultimate-tic-tac-toe/`), and `Pandhidoku` (`src/lib/fyugos/pandhidoku/`) isolate pure game rules, puzzle generation, uniqueness verification, validation, and state transitions from React presentation components.
 
 ---
 
@@ -21,6 +21,7 @@ Key engineering principles followed in V0.1:
 | `/fyugos`                      | `src/app/fyugos/page.tsx`                      | Server Component (Static)                 | Explore Fyugos catalogue with **GoLoc** filter and search                   |
 | `/fyugos/1s2d`                 | `src/app/fyugos/1s2d/page.tsx`                 | Server Shell + Client Console             | Embedded playable **1s2d — Decode the Code** Fyugo                          |
 | `/fyugos/ultimate-tic-tac-toe` | `src/app/fyugos/ultimate-tic-tac-toe/page.tsx` | Server Shell + Client Console             | Embedded playable **Ultimate Tic-Tac-Toe** Fyugo (`1 Fyudee` / `2 Fyudees`) |
+| `/fyugos/pandhidoku`           | `src/app/fyugos/pandhidoku/page.tsx`           | Server Shell + Client Console             | Embedded playable **Pandhidoku** Fyugo (`Ascending Levels` / `Random Grid`) |
 | `/fyugos/[slug]`               | `src/app/fyugos/[slug]/page.tsx`               | Server Component (`generateStaticParams`) | Fyugo detail view for showcase entries (or redirect for playable)           |
 | `/games`                       | `src/app/games/page.tsx`                       | Server Component (Redirect)               | Redirects legacy `/games` requests to `/fyugos`                             |
 | `/games/[slug]`                | `src/app/games/[slug]/page.tsx`                | Server Component (Redirect)               | Redirects legacy `/games/[slug]` requests to `/fyugos` equivalents          |
@@ -42,10 +43,14 @@ src/
 │   │   ├── 1s2d/
 │   │   │   ├── OneS2dConsole.tsx        # Controls, elapsed timer, Decode boxes, Success panel
 │   │   │   └── DecodingTrail.tsx        # Animated newest-first unsuccessful attempts history
-│   │   └── ultimate-tic-tac-toe/
-│   │       ├── MarkGlyph.tsx            # Geometric X and O SVG glyphs
-│   │       ├── UltimateBoard.tsx        # Responsive 3×3 macro grid of nine 3×3 micro boards
-│   │       └── UltimateTicTacToeConsole.tsx # Mode gate, turn status, AI cancellation, outcome UI
+│   │   ├── ultimate-tic-tac-toe/
+│   │   │   ├── MarkGlyph.tsx            # Geometric X and O SVG glyphs
+│   │   │   ├── UltimateBoard.tsx        # Responsive 3×3 macro grid of nine 3×3 micro boards
+│   │   │   └── UltimateTicTacToeConsole.tsx # Mode gate, turn status, AI cancellation, outcome UI
+│   │   └── pandhidoku/
+│   │       ├── PigMascot.tsx            # Consistent pink pig mascot SVG across moods
+│   │       ├── PandhidokuBoard.tsx      # Responsive N×N square board, region borders & highlights
+│   │       └── PandhidokuConsole.tsx    # Mode selection, timer, feedback & celebration screens
 │   ├── games/                           # Catalogue presentation & discovery
 │   │   ├── FyugoStatusBadge.tsx         # "Playable" / "Coming Soon" badge
 │   │   ├── FyugoCard.tsx                # Card with Go Fyugo CTA routed via getFyugoHref()
@@ -62,7 +67,8 @@ src/
 ├── lib/
 │   ├── fyugos/
 │   │   ├── 1s2d/                        # Pure 1s2d engine (config, code gen, S/D scoring, reducer)
-│   │   └── ultimate-tic-tac-toe/        # Pure Ultimate Tic-Tac-Toe rules, state & alpha-beta AI
+│   │   ├── ultimate-tic-tac-toe/        # Pure Ultimate Tic-Tac-Toe rules, state & alpha-beta AI
+│   │   └── pandhidoku/                  # Pure Pandhidoku solution, organic regions, MRV solver, difficulty grader, generator & reducer
 │   ├── fyugo-metadata.ts                # Shared per-Fyugo SEO/OG/Twitter/canonical builder
 │   ├── guest-session.ts                 # Zod-validated sessionStorage izuzu session helper
 │   ├── site.ts                          # Safe metadataBase & canonical URL origin resolution
@@ -125,8 +131,16 @@ Uses a symmetric 3-track CSS Grid (`2.25rem | 1fr | 2.25rem`) so the centered `<
 
 ---
 
-## 8. Current Limitations
+## 8. Pandhidoku Architecture (`src/lib/fyugos/pandhidoku/` & `src/components/fyugos/pandhidoku/`)
 
-- **Client-Side Casual Scope:** Because V0.1 intentionally omits server persistence and authentication, `1s2d` secret generation and round state execute entirely client-side as a casual puzzle rather than a tamper-proof competitive leaderboard system.
-- **Ephemeral Progress:** Guest sessions (`sessionStorage`) and round decoding trails are cleared when the browser tab/session ends.
+- **Solution Generation (`solution.ts`):** Randomized backtracking produces an `N`-row permutation with adjacent column separation `|col(r) - col(r-1)| >= 2`, enforcing 1 pig per row/column and zero orthogonal or diagonal contact.
+- **Organic Region Generation (`regions.ts`):** Multi-source frontier expansion grows `N` non-overlapping, orthogonally connected regions around the solution seeds using mixed compact-anchor and winding target sizes, anti-strip penalties (`rowSpan >= 2 && colSpan >= 2` for regions of size `>= 3`), and neighbor-contrast palette mapping across 11 harmonious hues.
+- **Uniqueness Verification (`solver.ts`):** Exact bitmask + MRV + constraint-propagation solver (`solvePuzzle(..., limit = 2)`) counts valid solutions and aborts immediately once two solutions are found. Zero-solution and multi-solution grids are rejected.
+- **Difficulty Calibration (`difficulty.ts` & `generator.ts`):** `carveUniqueRegions` iteratively eliminates alternate witness solutions via connectivity-preserving boundary transfers with tabu tracking so `S` remains valid and converges quickly up to `11×11`. `analyzeDifficulty` simulates Tier 0 singles, Tier 1 pointing/adjacency-shadow eliminations, Tier 2 row/col/region subsets, and Tier 3 lookahead to calibrate Rounds 1–7 within each Ascending size (`5×5` to `11×11`). Every puzzle stores an internal `seed` for reproducibility while hiding `solution` from public UI projections.
+- **Gameplay, Timer & Zero Persistence (`gameplay.ts`, `PandhidokuConsole.tsx`, `PandhidokuBoard.tsx`):** Enforces concise single-cause placement errors, row/col/region/adjacency selection highlights, `Time: MM:SS` timer starting on first valid placement and stopping on win, `alertdialog` confirmation before discarding active progress on restart/mode change, and strictly in-memory state (zero browser storage or backend calls).
+
+## 9. Current Limitations
+
+- **Client-Side Casual Scope:** Because V0.1 intentionally omits server persistence and authentication, `1s2d` and `Pandhidoku` puzzle/secret generation execute entirely client-side as casual puzzles rather than tamper-proof competitive leaderboards.
+- **Ephemeral Progress:** `Pandhidoku` stores all gameplay, timer, and 49-level ascending progression strictly in React memory (refreshing discards everything and returns to mode selection). `izuzu` guest sessions (`sessionStorage`) clear when the browser tab/session ends.
 - **Unplayable Showcase Entries:** The six original showcase Fyugos remain `coming-soon` until V1 shared runtime work begins.

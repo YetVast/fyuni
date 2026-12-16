@@ -5,6 +5,7 @@ import { metadata as aboutMetadata } from "@/app/about/page";
 import { metadata as oneS2dMetadata } from "@/app/fyugos/1s2d/page";
 import { generateMetadata as generateFyugoDetailMetadata } from "@/app/fyugos/[slug]/page";
 import { metadata as exploreMetadata } from "@/app/fyugos/page";
+import { metadata as pandhidokuMetadata } from "@/app/fyugos/pandhidoku/page";
 import { metadata as ultimateMetadata } from "@/app/fyugos/ultimate-tic-tac-toe/page";
 import { metadata as rootMetadata } from "@/app/layout";
 import { metadata as homeMetadata } from "@/app/page";
@@ -58,7 +59,11 @@ describe("FYUni SEO metadata, canonical URLs, sitemap, and robots", () => {
           ? oneS2dMetadata
           : fyugo.slug === "ultimate-tic-tac-toe"
             ? ultimateMetadata
-            : await generateFyugoDetailMetadata({ params: Promise.resolve({ slug: fyugo.slug }) });
+            : fyugo.slug === "pandhidoku"
+              ? pandhidokuMetadata
+              : await generateFyugoDetailMetadata({
+                  params: Promise.resolve({ slug: fyugo.slug }),
+                });
 
       const titleStr = typeof meta.title === "string" ? meta.title : "";
       expect(titleStr.length).toBeGreaterThan(0);
@@ -109,6 +114,7 @@ describe("FYUni SEO metadata, canonical URLs, sitemap, and robots", () => {
     expect(urls).toContain("https://fyuni.example.com/about");
     expect(urls).toContain("https://fyuni.example.com/fyugos/1s2d");
     expect(urls).toContain("https://fyuni.example.com/fyugos/ultimate-tic-tac-toe");
+    expect(urls).toContain("https://fyuni.example.com/fyugos/pandhidoku");
     expect(urls).toContain("https://fyuni.example.com/fyugos/number-nexus");
 
     const robotsConfig = robots();

@@ -138,3 +138,35 @@ body {
 .animate-attempt-enter {
   animation: attempt-slide-down 180ms ease-out both;
 }
+
+@keyframes pig-celebrate-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-pig-pop {
+  animation: pig-celebrate-pop 220ms ease-out both;
+}
+
+/* Scoped Pandhidoku soft-pink accent variables without modifying global YVS brand tokens */
+.pandhidoku-accent {
+  --pandhidoku-pink: #ec4899;
+  --pandhidoku-pink-soft: #f9a8d4;
+  --pandhidoku-pink-surface: rgba(244, 114, 182, 0.12);
+}
+
+.dark .pandhidoku-accent {
+  --pandhidoku-pink: #f472b6;
+  --pandhidoku-pink-soft: #fbcfe8;
+  --pandhidoku-pink-surface: rgba(244, 114, 182, 0.16);
+}

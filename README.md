@@ -4,12 +4,13 @@
 
 ## Status
 
-**V0.1 — Platform Evolution & Embedded Playable Fyugos (`1s2d` & `Ultimate Tic-Tac-Toe`)**
+**V0.1 — Platform Evolution & Embedded Playable Fyugos (`1s2d`, `Ultimate Tic-Tac-Toe`, & `Pandhidoku`)**
 
 - **Homepage (`/`):** Introduces **FYUniverse** (`Welcome to FYUniverse`) with dedicated SEO metadata (`FYUniverse | Explore Interactive Fyugos on FYUni`) and directs visitors into **Explore Fyugos** (`/fyugos`) and **About FYUni** (`/about`).
 - **GoLoc** surfaces embedded, playable Fyugos inside FYUni on `/fyugos`.
 - **1s2d — Decode the Code** (`/fyugos/1s2d`) is the first playable GoLoc Fyugo (`4–6` digit levels plus `7`-letter **God Mode**).
 - **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** (`/fyugos/ultimate-tic-tac-toe`) is the second playable GoLoc Fyugo with **1 Fyudee** (vs alpha-beta AI `O`) and **2 Fyudees** (local pass-and-play) across nine interlocking 3×3 boards.
+- **Pandhidoku — The Pig Logic Puzzle** (`/fyugos/pandhidoku`) is the third playable GoLoc Fyugo with **Ascending Levels** (49 deterministic rounds from `5×5` to `11×11`) and **Random Grid** (`7×7`–`11×11`), running purely in memory without persistence.
 - **izuzu** enables instant guest play using a lightweight, session-only browser identifier (`No login need, just go and have fun`).
 - Six showcase Fyugos remain **Coming Soon** ahead of future platform releases.
 
@@ -59,7 +60,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the FYUni application, [http://localhost:3000/fyugos](http://localhost:3000/fyugos) to browse **Explore Fyugos**, [http://localhost:3000/fyugos/1s2d](http://localhost:3000/fyugos/1s2d) to play **1s2d — Decode the Code**, or [http://localhost:3000/fyugos/ultimate-tic-tac-toe](http://localhost:3000/fyugos/ultimate-tic-tac-toe) to play **Ultimate Tic-Tac-Toe**.
+Open [http://localhost:3000](http://localhost:3000) to view the FYUni application, [http://localhost:3000/fyugos](http://localhost:3000/fyugos) to browse **Explore Fyugos**, [http://localhost:3000/fyugos/1s2d](http://localhost:3000/fyugos/1s2d) to play **1s2d — Decode the Code**, [http://localhost:3000/fyugos/ultimate-tic-tac-toe](http://localhost:3000/fyugos/ultimate-tic-tac-toe) to play **Ultimate Tic-Tac-Toe**, or [http://localhost:3000/fyugos/pandhidoku](http://localhost:3000/fyugos/pandhidoku) to play **Pandhidoku**.
 
 > Note for Windows PowerShell when script execution policy is restricted: invoke `npm.cmd` (e.g., `npm.cmd run dev`).
 
@@ -73,6 +74,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 │   │   ├── fyugos/[slug]/page.tsx # Reusable Fyugo detail experience
 │   │   ├── fyugos/1s2d/page.tsx   # Embedded playable route for 1s2d — Decode the Code
 │   │   ├── fyugos/ultimate-tic-tac-toe/page.tsx # Embedded playable route for Ultimate Tic-Tac-Toe
+│   │   ├── fyugos/pandhidoku/page.tsx # Embedded playable route for Pandhidoku
 │   │   ├── games/page.tsx         # Redirects legacy /games to /fyugos
 │   │   ├── games/[slug]/page.tsx  # Redirects legacy /games/[slug] to /fyugos equivalents
 │   │   ├── globals.css            # YVS Visual Language v1.0 light/dark CSS variables
@@ -83,7 +85,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 │   │   └── sitemap.ts             # XML sitemap metadata route
 │   ├── components/
 │   │   ├── brand/                 # FyuniMark SVG emblem
-│   │   ├── fyugos/                # Shared FyugoTitleRow + 1s2d/ + ultimate-tic-tac-toe/
+│   │   ├── fyugos/                # Shared FyugoTitleRow + 1s2d/ + ultimate-tic-tac-toe/ + pandhidoku/
 │   │   ├── games/                 # FyugoCard, FyugoExplorer (GoLoc), FyugoStatusBadge
 │   │   ├── guest/                 # IzuzuEntryCard, IzuzuBadge, useIzuzuSession
 │   │   ├── layout/                # SiteHeader, MobileNav, ThemeToggle, SiteFooter
@@ -94,6 +96,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the FYUni applicatio
 │   ├── lib/
 │   │   ├── fyugos/1s2d/           # Pure 1s2d config, code generator, S/D scoring, validation & state
 │   │   ├── fyugos/ultimate-tic-tac-toe/ # Pure rules engine & alpha-beta AI
+│   │   ├── fyugos/pandhidoku/     # Pure Pandhidoku solution/region generators, MRV solver & reducer
 │   │   ├── fyugo-metadata.ts      # Shared per-Fyugo SEO metadata builder
 │   │   ├── guest-session.ts       # Lightweight session-only izuzu identity management
 │   │   ├── site.ts                # Safe metadataBase & canonical origin resolution

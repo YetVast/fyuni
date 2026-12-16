@@ -70,6 +70,12 @@ export default function AboutPage() {
               >
                 <span>Go Fyugo: Ultimate Tic-Tac-Toe</span>
               </Link>
+              <Link
+                href="/fyugos/pandhidoku"
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
+              >
+                <span>Go Fyugo: Pandhidoku</span>
+              </Link>
               <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "md" }))}>
                 <span>Back to Home</span>
               </Link>

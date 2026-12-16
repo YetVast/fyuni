@@ -6,18 +6,18 @@
 
 ## 2. Canonical Product Terminology
 
-| Term           | Meaning                                                  | Current Presence                                                            |
-| -------------- | -------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **FYUniverse** | Broader gaming ecosystem                                 | Introduced on homepage and About overview                                   |
-| **FYUni**      | Digital Fyugo platform                                   | Implemented (public web platform + embedded GoLoc)                          |
-| **Fyugo**      | Individual interactive experience                        | Implemented (`1s2d` & `Ultimate Tic-Tac-Toe` playable + 6 showcase entries) |
-| **izuzu**      | Guest player identity                                    | Implemented (lightweight session-only guest access)                         |
-| **GoLoc**      | Discovery collection/filter for embedded playable Fyugos | Implemented (derived from playable + embedded rules)                        |
-| **Go Fyugo**   | Primary card/detail CTA to enter an experience           | Implemented across cards and detail views                                   |
-| **Fyudee**     | Authenticated player identity / local player role        | Used for `1 Fyudee` / `2 Fyudees` match modes; auth planned for V2          |
-| **Fyudev**     | Independent Fyugo creator                                | Documented as future ecosystem role                                         |
-| **Fyuno Dev**  | Future standalone downloadable creator application       | Documented as future capability (distinct from FYUni)                       |
-| **Fyuniloc**   | Existing local development/runtime prototype             | Referenced in documentation only; kept separate                             |
+| Term           | Meaning                                                  | Current Presence                                                                           |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **FYUniverse** | Broader gaming ecosystem                                 | Introduced on homepage and About overview                                                  |
+| **FYUni**      | Digital Fyugo platform                                   | Implemented (public web platform + embedded GoLoc)                                         |
+| **Fyugo**      | Individual interactive experience                        | Implemented (`1s2d`, `Ultimate Tic-Tac-Toe`, & `Pandhidoku` playable + 6 showcase entries) |
+| **izuzu**      | Guest player identity                                    | Implemented (lightweight session-only guest access)                                        |
+| **GoLoc**      | Discovery collection/filter for embedded playable Fyugos | Implemented (derived from playable + embedded rules)                                       |
+| **Go Fyugo**   | Primary card/detail CTA to enter an experience           | Implemented across cards and detail views                                                  |
+| **Fyudee**     | Authenticated player identity / local player role        | Used for `1 Fyudee` / `2 Fyudees` match modes; auth planned for V2                         |
+| **Fyudev**     | Independent Fyugo creator                                | Documented as future ecosystem role                                                        |
+| **Fyuno Dev**  | Future standalone downloadable creator application       | Documented as future capability (distinct from FYUni)                                      |
+| **Fyuniloc**   | Existing local development/runtime prototype             | Referenced in documentation only; kept separate                                            |
 
 ## 3. V0.1 Experience
 
@@ -27,6 +27,7 @@ In **V0.1**, FYUni delivers a focused public platform and its first playable emb
 - **Explore Fyugos (`/fyugos`):** Full catalogue browser with **izuzu** guest entry, **GoLoc** toggle (filtering strictly to embedded, playable Fyugos), and live search.
 - **Playable Embedded Fyugo (`/fyugos/1s2d`):** **1s2d — Decode the Code**, featuring the standardized centered Fyugo title row (`FyugoTitleRow` with far-right **Info** popover), difficulty selector + **Reveal** / **Restart** controls, elapsed timer (`Time: 00:00`), direct single-row character input boxes, newest-first unsuccessful attempts history, and a dedicated success panel (**Code Decoded!** with green success character boxes and **Go Again**).
 - **Playable Embedded Fyugo (`/fyugos/ultimate-tic-tac-toe`):** **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge**, featuring the standardized `FyugoTitleRow`, initial mode selection (**1 Fyudee** vs AI / **2 Fyudees** local pass-and-play) behind a **Go** action, a responsive 3×3 macro board of nine 3×3 micro boards with forced-board highlighting and free-choice fallback, confirmation on active-match restart/mode change, and **Match Won!** / **Match Draw!** outcome panels.
+- **Playable Embedded Fyugo (`/fyugos/pandhidoku`):** **Pandhidoku — The Pig Logic Puzzle**, featuring the standardized `FyugoTitleRow`, a consistent pink pig mascot (`PigMascot`), **Ascending Levels** (49 deterministic rounds from `5×5` to `11×11`, 7 rounds per size) and **Random Grid** (`7×7` to `11×11`), an in-memory `Time: 00:00` timer starting on the first valid placement, row/column/region/adjacency validation and selection guidance, and strictly ephemeral session-only state with zero persistence.
 - **Fyugo Detail (`/fyugos/[slug]`):** Overview presentation showing artwork, unique per-Fyugo SEO metadata, availability, and an honest **Coming Soon** state for showcase entries.
 - **Legacy Redirects (`/games`, `/games/[slug]`):** Redirect existing URLs seamlessly to their `/fyugos` equivalents.
 - **About (`/about`):** Platform overview, FYUniverse context, terminology glossary, and V0.1-to-Future roadmap.
@@ -37,6 +38,7 @@ In **V0.1**, FYUni delivers a focused public platform and its first playable emb
 | -------- | ---------------------------------------------------------- | --------- | -------------- | ------------ |
 | `FYU-07` | **1s2d — Decode the Code**                                 | Logic     | Embedded       | **Playable** |
 | `FYU-08` | **Ultimate Tic-Tac-Toe — The Ultimate Strategy Challenge** | Strategy  | Embedded       | **Playable** |
+| `FYU-09` | **Pandhidoku — The Pig Logic Puzzle**                      | Puzzle    | Embedded       | **Playable** |
 | `FYU-01` | Number Nexus                                               | Puzzle    | Showcase       | Coming Soon  |
 | `FYU-02` | Memory Matrix                                              | Memory    | Showcase       | Coming Soon  |
 | `FYU-03` | Word Forge                                                 | Wordplay  | Showcase       | Coming Soon  |
@@ -72,7 +74,18 @@ In **V0.1**, FYUni delivers a focused public platform and its first playable emb
   - **2 Fyudees:** Local pass-and-play alternating strictly between `Fyudee 1` (`X`) and `Fyudee 2` (`O`).
 - **Standard Rules:** First move on any board; subsequent turns forced into the micro board matching the previous relative cell index; free-choice across all remaining active boards whenever a destination micro board is won or drawn; three won micro boards in a row, column, or diagonal wins the match.
 
-## 7. Boundaries & Future Direction
+## 7. Third Embedded Playable Fyugo: Pandhidoku — The Pig Logic Puzzle
+
+**Pandhidoku** is an embedded pig-themed spatial logic puzzle played on an `N × N` grid divided into `N` irregular, orthogonally connected coloured regions:
+
+- **Core Rules:** Place exactly one pink pig mascot in every row, every column, and every coloured region, with no two pigs touching horizontally, vertically, or diagonally.
+- **Standard Header & Mode Selection:** Uses `FyugoTitleRow` with a centered `Pandhidoku` / `The Pig Logic Puzzle` header and far-right **Info** popover, opening on an introduction screen where players choose between two modes before any puzzle is generated:
+  - **Ascending Levels (49 Levels):** Progresses deterministically from `5×5` (Levels 1–7) through `11×11` (Levels 43–49) with seven rounds of escalating logical deduction per grid size, unlocking the next level immediately on completion and culminating in **Pandhidoku Master!** at Level 49.
+  - **Random Grid (`7×7`–`11×11`):** Defaults to `7×7`; pressing **Go** or **Go Again** generates a fresh unique-solution puzzle at the chosen size without affecting Ascending progression.
+- **Timer & Interactive Guidance:** Displays `Time: 00:00` starting on the first valid pig placement (never on puzzle generation or invalid attempts), stops on completion, and resets on every new puzzle. Selecting a cell highlights its row, column, region, and adjacent forbidden cells.
+- **Explicit No-Persistence Boundary:** All Pandhidoku gameplay, timer, and 49-level progression state lives strictly in React application memory (`localStorage`, `sessionStorage`, `IndexedDB`, cookies, and backend storage are intentionally omitted for this release). Refreshing the browser discards progress and returns to mode selection.
+
+## 8. Boundaries & Future Direction
 
 - **Fyuniloc** remains a separate local development/runtime prototype and is not merged into FYUni.
 - **Fyuno Dev** will remain a dedicated creator application rather than inflating the public player platform.

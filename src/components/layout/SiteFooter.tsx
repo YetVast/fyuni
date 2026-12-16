@@ -66,6 +66,14 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
               </li>
               <li>
                 <Link
+                  href="/fyugos/pandhidoku"
+                  className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Pandhidoku
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/about"
                   className="text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
@@ -101,7 +109,7 @@ export function SiteFooter({ fyugos }: SiteFooterProps) {
               {PLATFORM_COPY.footer.statusNote}
             </p>
             <p className="mt-3 font-mono text-xs text-muted-foreground">
-              GoLoc Active · 2 Playable Fyugos
+              GoLoc Active · 3 Playable Fyugos
             </p>
           </div>
         </div>

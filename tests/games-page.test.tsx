@@ -10,7 +10,7 @@ describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
     const { container } = render(<ExploreFyugosPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Explore Fyugos" })).toBeInTheDocument();
-    expect(screen.getByText("8 / 8")).toBeInTheDocument();
+    expect(screen.getByText("9 / 9")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: "Categories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Featured Only/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Go as izuzu/i })).toBeInTheDocument();
@@ -20,7 +20,7 @@ describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
     const goLocButton = screen.getByRole("button", { name: /GoLoc/i });
     fireEvent.click(goLocButton);
 
-    expect(screen.getByText("2 / 8")).toBeInTheDocument();
+    expect(screen.getByText("3 / 9")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "1s2d — Decode the Code" })).toHaveAttribute(
       "href",
       "/fyugos/1s2d",
@@ -32,9 +32,14 @@ describe("FYUni Explore Fyugos page (/fyugos) and legacy redirect", () => {
     ).toHaveAttribute("href", "/fyugos/ultimate-tic-tac-toe");
     expect(
       screen.getByRole("link", {
-        name: /Go Fyugo: Ultimate Tic-Tac-Toe/i,
+        name: "Pandhidoku — The Pig Logic Puzzle",
       }),
-    ).toHaveAttribute("href", "/fyugos/ultimate-tic-tac-toe");
+    ).toHaveAttribute("href", "/fyugos/pandhidoku");
+    expect(
+      screen.getByRole("link", {
+        name: /Go Fyugo: Pandhidoku/i,
+      }),
+    ).toHaveAttribute("href", "/fyugos/pandhidoku");
   });
 
   it("displays a clear GoLoc empty state when no embedded playable Fyugos exist", () => {
