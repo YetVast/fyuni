@@ -116,7 +116,15 @@ describe("Pandhidoku refined UI, terminology, gestures, tail modes, and color pa
     expect(screen.getByText("The Pig Logic Puzzle")).toBeInTheDocument();
 
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
-    expect(infoBtn).toHaveClass("justify-self-end");
+    const statsBtn = screen.getByRole("button", { name: "Statistics" });
+    expect(infoBtn).toHaveClass("justify-self-start");
+    expect(statsBtn).toHaveClass("justify-self-end");
+    expect(
+      infoBtn.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(statsBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(infoBtn);
     const howToPlayTitle = screen.getByText("How to Play");
     expect(howToPlayTitle).toBeInTheDocument();

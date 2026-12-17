@@ -28,7 +28,15 @@ describe("1s2d refined interface and gameplay", () => {
     expect(heading.closest("div")).toHaveClass("text-center");
     expect(screen.getByText("Decode the Code")).toBeInTheDocument();
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
-    expect(infoBtn).toHaveClass("justify-self-end");
+    const statsBtn = screen.getByRole("button", { name: "Statistics" });
+    expect(infoBtn).toHaveClass("justify-self-start");
+    expect(statsBtn).toHaveClass("justify-self-end");
+    expect(
+      infoBtn.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(statsBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // Info button opens and closes instructions popover
     fireEvent.click(infoBtn);

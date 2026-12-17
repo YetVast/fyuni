@@ -24,17 +24,19 @@ Establish the public-facing FYUni website, `/fyugos` discovery UX, **GoLoc** fil
 
 ---
 
-## V1 — Optional Yet Vast Auth (`Fyudee`) & Platform Expansion (**Implemented — Auth Milestone**)
+## V1 — Optional Yet Vast Auth (`Fyudee`) & Fyudee Statistics/History (**Implemented — Auth & Persistence Code Complete; Live Firestore Provisioning Pending**)
 
-Introduce optional **Yet Vast Auth** authentication for **Fyudees** while preserving first-class **izuzu** guest play and zero-login access to all public Fyugos.
+Introduce optional **Yet Vast Auth** authentication for **Fyudees** and per-Fyudee persistent game statistics and history while preserving first-class **izuzu** guest play and zero-login access to all public Fyugos.
 
-### Implemented in V1 (Yet Vast Auth Integration)
+### Implemented in V1 (Yet Vast Auth + Fyudee Stats & History)
 
 - **Official SDK Integration (`@yetvast/auth@^0.3.2`):** Registry-backed application discovery (`createYetVastAuthClient({ authServerOrigin, appOrigin })`) and canonical callback derivation (`/api/auth/callback`) with zero hardcoded Application IDs.
 - **PKCE S256 OAuth Flow:** `GET /api/auth/authorize` (Google default persistent provider, short-lived `HttpOnly` transaction cookies) and `GET /api/auth/callback` (server-to-server `/api/token` exchange, central JWKS assertion verification, `iss`/`aud`/`exp`/`authKind === "persistent"` validation, temporary cookie cleanup).
 - **FYUni-Owned Host-Bound Session:** Signed HS256 `fyuni_session` (`HttpOnly`, `SameSite=Lax`, `Secure` in production, no wildcard `.yetvast.com` domain), `GET /api/auth/session` (distinguishing loading, guest, and verified Fyudee states), and CSRF/Origin-protected `POST /api/auth/logout`.
-- **Header & Mobile UI Integration:** **Go as izuzu** (_"No login needed, just go and have fun."_) and **Sign in** for guests, verified **Fyudee** identity popover with account links and **Sign out**, plus non-blocking loading and dismissible error states.
-- **Gameplay Separation Preserved:** Authentication remains strictly optional and decoupled from `1s2d`, `Ultimate Tic-Tac-Toe`, and `Pandhidoku`.
+- **Header & Mobile UI Integration:** **Go as izuzu** (_"No login needed, just go and have fun."_) and **Sign in** for guests, verified **Fyudee** identity popover with account links and **Sign out** (with `Go as izuzu` hidden when signed in), plus non-blocking loading and dismissible error states.
+- **Server-Side Cloud Firestore Persistence (`FYUniverse` / `fyuniverse-ff341`):** Singleton Firebase Admin SDK initialization (`src/lib/firebase/admin.ts`), health check (`GET /api/health/firestore`), two independent root collections (`fyudeegostats/{fyudeeId}/fyugos/{fyugoId}` and `fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/plays/{playId}`), server-signed `playToken` session binding (`/plays/start` + `/plays/complete`), atomic transaction updates with duplicate play prevention, cursor pagination (`limit(7)`, `startAfter`), and strict `firestore.rules` denying direct browser access. _(Cloud Firestore database creation in `fyuniverse-ff341` remains pending due to Google Cloud Service Usage API quota error.)_
+- **Fyugo Header, Stats & History UI:** Left **Info** — Centered **Title** — Right **Stats** layout in `FyugoTitleRow`; non-destructive `game` / `stats` / `history` view switching; lazy-loaded newest-first History below Stats; and game-specific completion recording across `1s2d`, `Ultimate Tic-Tac-Toe`, and `Pandhidoku`.
+- **Gameplay Separation Preserved:** Authentication and database availability remain strictly optional and decoupled from `1s2d`, `Ultimate Tic-Tac-Toe`, and `Pandhidoku`.
 
 ### Planned V1 Expansion (Runtime & Additional Fyugos)
 
@@ -44,15 +46,15 @@ Introduce optional **Yet Vast Auth** authentication for **Fyudees** while preser
 
 ---
 
-## V2 — Persisted Fyudee Progress & Leaderboards (**Planned**)
+## V2 — Global Leaderboards, Cross-Player Analytics & Achievements (**Planned**)
 
-Build opt-in persistent player features on top of the V1 verified **Fyudee** identity.
+Build global and social player features on top of the V1 verified **Fyudee** identity and Firestore records.
 
 ### Planned Requirements
 
-- Player profiles and persisted play history.
-- Verified server-side score persistence and player statistics.
-- Leaderboards and achievement foundations.
+- All-Fyudee leaderboards and global game analytics.
+- Player comparisons, public game statistics, and combined history queries.
+- Achievements and cross-device in-progress synchronization.
 
 ---
 

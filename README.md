@@ -21,24 +21,24 @@ This repository follows `yvs-guidelines` **v1.2.2** as recorded in [`.yvs/standa
 
 ## Tech Stack
 
-| Layer              | Technology                                                       | Classification / Notes          |
-| ------------------ | ---------------------------------------------------------------- | ------------------------------- |
-| Language           | TypeScript (`strict`, `noUncheckedIndexedAccess`)                | YVS Mandatory                   |
-| Frontend           | React 19 / Next.js App Router                                    | YVS Mandatory / Default         |
-| Styling            | Tailwind CSS v4 + YVS Visual Language v1.0 tokens                | YVS Mandatory                   |
-| UI Components      | Local shadcn/ui pattern on `@base-ui/react`                      | YVS Default (Base UI primitive) |
-| Icons              | `lucide-react`                                                   | YVS Default                     |
-| Validation         | `zod`                                                            | YVS Default                     |
-| Authentication     | Optional Yet Vast Auth (`@yetvast/auth@^0.3.2`) + `izuzu` guests | Host-bound `fyuni_session` (V1) |
-| Database / Storage | None in V0–V1 (typed local catalogue + static assets)            | V2 persistence planned          |
-| Hosting            | Vercel                                                           | YVS Default                     |
-| Testing            | Vitest + React Testing Library                                   | YVS Default                     |
+| Layer              | Technology                                                       | Classification / Notes                                     |
+| ------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| Language           | TypeScript (`strict`, `noUncheckedIndexedAccess`)                | YVS Mandatory                                              |
+| Frontend           | React 19 / Next.js App Router                                    | YVS Mandatory / Default                                    |
+| Styling            | Tailwind CSS v4 + YVS Visual Language v1.0 tokens                | YVS Mandatory                                              |
+| UI Components      | Local shadcn/ui pattern on `@base-ui/react`                      | YVS Default (Base UI primitive)                            |
+| Icons              | `lucide-react`                                                   | YVS Default                                                |
+| Validation         | `zod`                                                            | YVS Default                                                |
+| Authentication     | Optional Yet Vast Auth (`@yetvast/auth@^0.3.2`) + `izuzu` guests | Host-bound `fyuni_session` (V1)                            |
+| Database / Storage | Server-only Firebase Admin (`firebase-admin`) + static assets    | Cloud Firestore (`fyuniverse-ff341`, provisioning pending) |
+| Hosting            | Vercel                                                           | YVS Default                                                |
+| Testing            | Vitest + React Testing Library                                   | YVS Default                                                |
 
 ### Exceptions from YVS Defaults
 
 See [`.yvs/standards.json`](.yvs/standards.json) and [`docs/decisions/`](docs/decisions/):
 
-- **Database & Storage:** Deferred to V2. V1 uses a Zod-validated local catalogue (`src/data/fyugos.ts`), ephemeral `sessionStorage` for `izuzu` guest sessions, host-bound HTTP-only session cookies for optional `Fyudee` sign-in, and static assets in `public/images/fyugos/`.
+- **Database & Storage:** Static catalogue entries remain typed in `src/data/fyugos.ts` and artwork in `public/images/fyugos/`. Authenticated **Fyudee** personal statistics (`fyudeegostats`) and gameplay history (`fyudeegohistory`) use server-side Cloud Firestore via `firebase-admin` (target project `fyuniverse-ff341`, Standard Edition; live provisioning pending). Direct browser Firestore access is denied by `firestore.rules`.
 - **UI Primitives:** Local shadcn/ui-pattern components built directly on `@base-ui/react` and Tailwind CSS v4 tokens.
 
 ## Getting Started
@@ -120,6 +120,7 @@ See [`.env.example`](.env.example).
 - `FYUNI_SESSION_SECRET`: Server-only secret (minimum 32 characters) used to sign FYUni's host-bound `fyuni_session` HTTP-only JWT cookie.
 - `YETVAST_AUTH_CLIENT_SECRET` (optional): Confidential consumer secret if provisioned in Yet Vast Auth `appadmin`.
 - `NPM_TOKEN`: Build-time/CI GitHub Packages token with `read:packages` scope used by `.npmrc` to install `@yetvast/auth`. Never commit tokens or expose them to browser bundles.
+- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: Server-only Firebase Admin SDK service-account credentials for the **FYUniverse** (`fyuniverse-ff341`) Cloud Firestore Standard Edition database (never prefix with `NEXT_PUBLIC_*`). Format `FIREBASE_PRIVATE_KEY` with `\n` line breaks when storing in single-line env files.
 
 ## Scripts
 

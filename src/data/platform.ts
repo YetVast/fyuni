@@ -115,25 +115,26 @@ export const PLATFORM_ROADMAP: readonly RoadmapPhase[] = [
   },
   {
     version: "V1",
-    title: "Optional Yet Vast Auth (Fyudee) & Playable Expansion",
+    title: "Optional Yet Vast Auth (Fyudee) & Fyudee Stats/History",
     status: "implemented",
     summary:
-      "Optional central Yet Vast Auth integration for Fyudee identity while preserving frictionless izuzu guest play.",
+      "Optional central Yet Vast Auth integration for Fyudee identity and personal per-Fyugo statistics & history while preserving frictionless izuzu guest play.",
     items: [
       "Optional Fyudee sign-in via central Yet Vast Auth (PKCE S256, server-side code exchange, JWKS assertion verification, and host-bound FYUni session cookies)",
+      "Personal per-Fyugo statistics (fyudeegostats) and cursor-paginated gameplay history (fyudeegohistory) accessed server-side via Firebase Admin SDK",
       "First-class izuzu guest access ('Go as izuzu' — No login needed, just go and have fun) completely decoupled from gameplay",
       "Safe sign-out returning authenticated Fyudees cleanly to guest play without disrupting public navigation",
     ],
   },
   {
     version: "V2",
-    title: "Persisted Progress & Leaderboards",
+    title: "Global Leaderboards & Achievements",
     status: "planned",
-    summary: "Opt-in Fyudee player profiles, persisted scores, and leaderboards.",
+    summary: "All-Fyudee leaderboards, player comparisons, and achievements.",
     items: [
-      "Server-verified score persistence, round history, and player statistics",
-      "Player profiles and cross-device progression",
-      "Leaderboards and achievement foundations",
+      "All-Fyudee leaderboards, public game statistics, and global analytics",
+      "Player profiles and cross-device in-progress synchronization",
+      "Achievements and social player comparisons",
     ],
   },
   {

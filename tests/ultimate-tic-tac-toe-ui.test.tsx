@@ -38,7 +38,15 @@ describe("Ultimate Tic-Tac-Toe Fyugo interface and integration", () => {
     expect(screen.getByText("The Ultimate Strategy Challenge")).toBeInTheDocument();
 
     const infoBtn = screen.getByRole("button", { name: "Instructions" });
-    expect(infoBtn).toHaveClass("justify-self-end");
+    const statsBtn = screen.getByRole("button", { name: "Statistics" });
+    expect(infoBtn).toHaveClass("justify-self-start");
+    expect(statsBtn).toHaveClass("justify-self-end");
+    expect(
+      infoBtn.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(statsBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     fireEvent.click(infoBtn);
     expect(screen.getByText("How to Play")).toBeInTheDocument();

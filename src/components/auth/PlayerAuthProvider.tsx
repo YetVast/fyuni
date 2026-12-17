@@ -54,6 +54,7 @@ function buildAuthorizeHref(returnTo?: string): string {
 export interface PlayerAuthContextValue {
   authMode: PlayerAuthMode;
   fyudee: FyudeeIdentity | null;
+  csrfToken: string | null;
   authError: string | null;
   isSigningOut: boolean;
   signIn: (returnTo?: string) => void;
@@ -66,6 +67,7 @@ export interface PlayerAuthContextValue {
 const NOOP_CONTEXT: PlayerAuthContextValue = {
   authMode: "guest",
   fyudee: null,
+  csrfToken: null,
   authError: null,
   isSigningOut: false,
   signIn: (returnTo?: string) => {
@@ -231,6 +233,7 @@ export function PlayerAuthProvider({
     () => ({
       authMode,
       fyudee,
+      csrfToken,
       authError,
       isSigningOut,
       signIn,
@@ -242,6 +245,7 @@ export function PlayerAuthProvider({
     [
       authMode,
       fyudee,
+      csrfToken,
       authError,
       isSigningOut,
       signIn,

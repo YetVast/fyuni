@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePlayerAuth } from "@/components/auth/PlayerAuthProvider";
 import { establishIzuzuSession } from "@/lib/guest-session";
 import { cn } from "@/lib/utils";
 
@@ -11,10 +12,16 @@ export interface GoIzuzuCardLinkProps {
 }
 
 /**
- * Compact guest-entry action displayed on playable Fyugo catalogue cards.
- * Establishes the session-only izuzu identity before entering the Fyugo.
+ * Compact guest-entry action displayed on playable Fyugo catalogue cards for unauthenticated visitors.
+ * Hidden for authenticated Fyudees so izuzu identity options never appear once signed in.
  */
 export function GoIzuzuCardLink({ href, fyugoName, className }: GoIzuzuCardLinkProps) {
+  const { authMode } = usePlayerAuth();
+
+  if (authMode === "authenticated") {
+    return <span className={cn("font-mono text-xs text-muted-foreground", className)}>Fyudee</span>;
+  }
+
   return (
     <Link
       href={href}

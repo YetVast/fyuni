@@ -55,6 +55,10 @@ export type SessionInspectionResult =
   | { status: "unauthenticated" }
   | { status: "invalid" };
 
+export function getFyuniSigningSecret(): string {
+  return requireSessionSecret();
+}
+
 function getConfiguredSessionSecret(): string | null {
   const secret = process.env.FYUNI_SESSION_SECRET?.trim();
   if (!secret || secret.length < 32) {
@@ -322,7 +326,7 @@ export function validateOAuthTransactionCookies(
 /**
  * Validates Origin/Referer and double-submit CSRF token on state-changing requests.
  */
-export function verifyLogoutCsrfAndOrigin(
+export function verifyStateChangingCsrfAndOrigin(
   request: NextRequest,
   expectedOrigin: string,
 ): { ok: true } | { ok: false; message: string } {
@@ -355,3 +359,5 @@ export function verifyLogoutCsrfAndOrigin(
     };
   }
 }
+
+export const verifyLogoutCsrfAndOrigin = verifyStateChangingCsrfAndOrigin;

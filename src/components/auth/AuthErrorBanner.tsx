@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
  * Never blocks navigation or izuzu guest gameplay.
  */
 export function AuthErrorBanner() {
-  const { authError, dismissAuthError, enterAsIzuzu, signIn } = usePlayerAuth();
+  const { authMode, authError, dismissAuthError, enterAsIzuzu, signIn } = usePlayerAuth();
 
   if (!authError) {
     return null;
@@ -30,21 +30,25 @@ export function AuthErrorBanner() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              enterAsIzuzu();
-              dismissAuthError();
-            }}
-          >
-            <span aria-hidden="true">👻</span>
-            <span>Go as izuzu</span>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => signIn()}>
-            <span>Try Sign in</span>
-          </Button>
+          {authMode !== "authenticated" ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  enterAsIzuzu();
+                  dismissAuthError();
+                }}
+              >
+                <span aria-hidden="true">👻</span>
+                <span>Go as izuzu</span>
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => signIn()}>
+                <span>Try Sign in</span>
+              </Button>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={dismissAuthError}
