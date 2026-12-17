@@ -22,7 +22,12 @@ export type FirebaseAdminConfigResult =
     };
 
 export type FirestoreServiceErrorCode =
-  "missing_configuration" | "firestore_unavailable" | "invalid_cursor" | "transaction_failed";
+  | "missing_configuration"
+  | "firestore_unavailable"
+  | "missing_index"
+  | "invalid_cursor"
+  | "transaction_failed"
+  | "unexpected_error";
 
 export class FirestoreServiceError extends Error {
   readonly code: FirestoreServiceErrorCode;
@@ -191,8 +196,8 @@ export function resetFirebaseAdminCacheForTests(): void {
 }
 
 /**
- * Classifies whether a thrown Firestore/Admin SDK error indicates missing configuration
- * or unavailable database connectivity rather than a client validation fault.
+ * Classifies whether a thrown Firestore/Admin SDK error indicates missing configuration,
+ * a missing composite index, unavailable database connectivity, or an unexpected error.
  */
 export function classifyFirestoreError(error: unknown): FirestoreServiceError {
   if (error instanceof FirestoreServiceError) {
@@ -207,10 +212,25 @@ export function classifyFirestoreError(error: unknown): FirestoreServiceError {
   const message = typeof errObj?.message === "string" ? errObj.message : "";
   const upperMsg = message.toUpperCase();
 
+  if (
+    code === "9" ||
+    code === "FAILED_PRECONDITION" ||
+    upperMsg.includes("REQUIRES AN INDEX") ||
+    (upperMsg.includes("FAILED_PRECONDITION") && upperMsg.includes("INDEX")) ||
+    upperMsg.includes("CREATE_INDEX")
+  ) {
+    return new FirestoreServiceError(
+      "missing_index",
+      "FyudeeGo History requires a Cloud Firestore composite index that is not yet deployed.",
+      500,
+    );
+  }
+
   const unavailableCodes = new Set([
     "5", // gRPC NOT_FOUND (e.g., Firestore database not yet provisioned)
     "7", // gRPC PERMISSION_DENIED
     "8", // gRPC RESOURCE_EXHAUSTED
+    "10", // gRPC ABORTED
     "14", // gRPC UNAVAILABLE
     "16", // gRPC UNAUTHENTICATED
     "NOT_FOUND",
@@ -218,6 +238,7 @@ export function classifyFirestoreError(error: unknown): FirestoreServiceError {
     "PERMISSION_DENIED",
     "DEADLINE_EXCEEDED",
     "RESOURCE_EXHAUSTED",
+    "ABORTED",
     "UNAUTHENTICATED",
     "APP/NO-APP",
   ]);
@@ -242,9 +263,54 @@ export function classifyFirestoreError(error: unknown): FirestoreServiceError {
   }
 
   return new FirestoreServiceError(
-    "firestore_unavailable",
-    "Cloud Firestore request could not be completed.",
-    503,
+    "unexpected_error",
+    "An unexpected server error occurred while querying Cloud Firestore.",
+    500,
+  );
+}
+
+/**
+ * Emits structured server logs for Firestore failures without exposing credentials,
+ * private keys, authentication tokens, or sensitive personal information.
+ */
+export function logFirestoreOperationError(context: {
+  operation: string;
+  fyugoId: string;
+  hasCursor?: boolean;
+  error: unknown;
+  classified: FirestoreServiceError;
+}): void {
+  const errObj = context.error as { code?: unknown; message?: unknown } | null;
+  const rawCode =
+    typeof errObj?.code === "number" || typeof errObj?.code === "string"
+      ? String(errObj.code)
+      : "UNKNOWN";
+  const rawMessage =
+    errObj && typeof errObj.message === "string"
+      ? errObj.message
+      : context.error instanceof Error
+        ? context.error.message
+        : String(context.error);
+
+  const sanitizedMessage = rawMessage
+    .replace(/-----BEGIN[\s\S]*?PRIVATE KEY-----/g, "[REDACTED_KEY]")
+    .slice(0, 300);
+
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || "(unset)";
+
+  console.error(
+    "[FYUni Firestore Error]",
+    JSON.stringify({
+      event: "fyuni_firestore_error",
+      operation: context.operation,
+      fyugoId: context.fyugoId,
+      hasCursor: Boolean(context.hasCursor),
+      projectId,
+      classifiedCode: context.classified.code,
+      httpStatus: context.classified.httpStatus,
+      rawCode,
+      errorMessage: sanitizedMessage,
+    }),
   );
 }
 

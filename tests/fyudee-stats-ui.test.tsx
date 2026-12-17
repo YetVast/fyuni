@@ -273,7 +273,8 @@ describe("FYUni Stats & History UI, guest gate, pagination & izuzu hiding", () =
     // Click View History
     fireEvent.click(screen.getByRole("button", { name: "View History" }));
 
-    const historyList = await screen.findByRole("list", { name: "1s2d gameplay history" });
+    const historyList = await screen.findByRole("list", { name: "1s2d FyudeeGo History" });
+    expect(screen.getByRole("heading", { name: "FyudeeGo History" })).toBeInTheDocument();
     expect(within(historyList).getAllByRole("listitem")).toHaveLength(7);
 
     // Stats section MUST remain visible above History

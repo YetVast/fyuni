@@ -505,7 +505,7 @@ export function FyugoStatsPanel({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-foreground">Gameplay History</h3>
+                <h3 className="text-sm font-semibold text-foreground">FyudeeGo History</h3>
               </div>
 
               {view === "history" ? (
@@ -529,7 +529,7 @@ export function FyugoStatsPanel({
                     className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground"
                   >
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Loading play history...</span>
+                    <span>Loading FyudeeGo History...</span>
                   </div>
                 ) : null}
 
@@ -558,7 +558,7 @@ export function FyugoStatsPanel({
                 ) : null}
 
                 {historyItems.length > 0 ? (
-                  <ol aria-label={`${fyugoTitle} gameplay history`} className="space-y-2.5">
+                  <ol aria-label={`${fyugoTitle} FyudeeGo History`} className="space-y-2.5">
                     {historyItems.map((item) => (
                       <li
                         key={item.playId}

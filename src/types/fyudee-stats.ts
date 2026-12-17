@@ -190,6 +190,7 @@ export interface FyudeeGoStatsDto<TGameStats = FyugoGameStatsPayload> {
 }
 
 export interface FyudeeGoHistoryDto<TDetails = FyugoHistoryDetailsPayload> {
+  historyId?: string;
   playId: string;
   fyudeeId: string;
   fyugoId: PlayableFyugoId;

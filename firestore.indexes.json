@@ -1,7 +1,7 @@
 {
   "indexes": [
     {
-      "collectionGroup": "plays",
+      "collectionGroup": "fyudeegos",
       "queryScope": "COLLECTION",
       "fields": [
         {

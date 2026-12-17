@@ -5,8 +5,14 @@ import {
   classifyFirestoreError,
   FirestoreServiceError,
   getFirestoreDb,
+  logFirestoreOperationError,
 } from "@/lib/firebase/admin";
 import { computeNextFyudeeStats, type StoredStatsDocument } from "@/lib/fyudee-stats/aggregation";
+import {
+  buildBaseHistoryDocumentId,
+  buildCollisionSafeHistoryDocumentId,
+  isValidHistoryCursorId,
+} from "@/lib/fyudee-stats/history-id";
 import type { ValidatedCompletedPlay } from "@/lib/fyudee-stats/validation";
 import {
   FYUDEE_HISTORY_PAGE_SIZE,
@@ -17,6 +23,8 @@ import {
 
 export const STATS_ROOT_COLLECTION = "fyudeegostats";
 export const HISTORY_ROOT_COLLECTION = "fyudeegohistory";
+export const HISTORY_SUBCOLLECTION = "fyudeegos";
+export const LEGACY_HISTORY_SUBCOLLECTION = "plays";
 
 export interface StoredHistoryDocument<TTimestamp = Timestamp> {
   playId: string;
@@ -31,9 +39,9 @@ export interface StoredHistoryDocument<TTimestamp = Timestamp> {
   details: Record<string, unknown>;
 }
 
-function toIsoString(value: unknown): string {
+export function toDateSafe(value: unknown): Date {
   if (value instanceof Timestamp) {
-    return value.toDate().toISOString();
+    return value.toDate();
   }
   if (
     value &&
@@ -41,15 +49,22 @@ function toIsoString(value: unknown): string {
     "toDate" in value &&
     typeof (value as { toDate: unknown }).toDate === "function"
   ) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
+    return (value as { toDate: () => Date }).toDate();
   }
   if (value instanceof Date) {
-    return value.toISOString();
-  }
-  if (typeof value === "string") {
     return value;
   }
-  return new Date(0).toISOString();
+  if (typeof value === "string") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  return new Date(0);
+}
+
+function toIsoString(value: unknown): string {
+  return toDateSafe(value).toISOString();
 }
 
 export function serializeStatsDocument(raw: StoredStatsDocument<unknown>): FyudeeGoStatsDto {
@@ -71,8 +86,12 @@ export function serializeStatsDocument(raw: StoredStatsDocument<unknown>): Fyude
   };
 }
 
-export function serializeHistoryDocument(raw: StoredHistoryDocument<unknown>): FyudeeGoHistoryDto {
+export function serializeHistoryDocument(
+  raw: StoredHistoryDocument<unknown>,
+  historyId?: string,
+): FyudeeGoHistoryDto {
   return {
+    ...(historyId ? { historyId } : {}),
     playId: raw.playId,
     fyudeeId: raw.fyudeeId,
     fyugoId: raw.fyugoId,
@@ -108,7 +127,7 @@ export function getFyudeeHistoryCollectionRef(
     .doc(fyudeeId)
     .collection("fyugos")
     .doc(fyugoId)
-    .collection("plays");
+    .collection(HISTORY_SUBCOLLECTION);
 }
 
 /**
@@ -132,13 +151,21 @@ export async function getFyudeeGoStats(
     }
     return serializeStatsDocument(data);
   } catch (error) {
-    throw classifyFirestoreError(error);
+    const classified = classifyFirestoreError(error);
+    logFirestoreOperationError({
+      operation: "getFyudeeGoStats",
+      fyugoId,
+      error,
+      classified,
+    });
+    throw classified;
   }
 }
 
 /**
  * Fetches one page (maximum 7 records) of the authenticated Fyudee's history
- * for a single Fyugo using Firestore cursor pagination (`startAfter(lastDocSnapshot)`).
+ * from `fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos`
+ * using Firestore cursor pagination (`startAfter(lastDocSnapshot)`).
  */
 export async function getFyudeeGoHistoryPage(params: {
   fyudeeId: string;
@@ -156,17 +183,28 @@ export async function getFyudeeGoHistoryPage(params: {
     Math.max(1, Math.trunc(params.limit ?? FYUDEE_HISTORY_PAGE_SIZE)),
     FYUDEE_HISTORY_PAGE_SIZE,
   );
+  const hasCursor = Boolean(cursor && cursor.trim().length > 0);
 
   try {
     const db = dbOverride ?? getFirestoreDb();
-    const playsCollection = getFyudeeHistoryCollectionRef(db, fyudeeId, fyugoId);
+    const fyudeegosCollection = getFyudeeHistoryCollectionRef(db, fyudeeId, fyugoId);
 
-    const orderedQuery = playsCollection.orderBy("completedAt", "desc").orderBy("playId", "desc");
+    const orderedQuery = fyudeegosCollection
+      .orderBy("completedAt", "desc")
+      .orderBy("playId", "desc");
 
     let pageQuery = orderedQuery;
-    if (cursor && cursor.trim()) {
+    if (cursor !== undefined && cursor !== null) {
       const cursorId = cursor.trim();
-      const cursorSnap = await playsCollection.doc(cursorId).get();
+      if (!isValidHistoryCursorId(cursorId)) {
+        throw new FirestoreServiceError(
+          "invalid_cursor",
+          "History pagination cursor format is invalid.",
+          400,
+        );
+      }
+
+      const cursorSnap = await fyudeegosCollection.doc(cursorId).get();
       if (!cursorSnap.exists) {
         throw new FirestoreServiceError(
           "invalid_cursor",
@@ -174,6 +212,16 @@ export async function getFyudeeGoHistoryPage(params: {
           400,
         );
       }
+
+      const cursorData = cursorSnap.data() as Partial<StoredHistoryDocument<unknown>> | undefined;
+      if (cursorData?.fyudeeId !== fyudeeId || cursorData?.fyugoId !== fyugoId) {
+        throw new FirestoreServiceError(
+          "invalid_cursor",
+          "History pagination cursor does not match the authenticated Fyudee or Fyugo.",
+          400,
+        );
+      }
+
       pageQuery = orderedQuery.startAfter(cursorSnap);
     }
 
@@ -181,7 +229,7 @@ export async function getFyudeeGoHistoryPage(params: {
     const docs = snapshot.docs;
 
     const items = docs.map((doc) =>
-      serializeHistoryDocument(doc.data() as StoredHistoryDocument<unknown>),
+      serializeHistoryDocument(doc.data() as StoredHistoryDocument<unknown>, doc.id),
     );
 
     let hasMore = false;
@@ -200,17 +248,25 @@ export async function getFyudeeGoHistoryPage(params: {
       hasMore,
     };
   } catch (error) {
-    if (error instanceof FirestoreServiceError) {
-      throw error;
+    const classified = classifyFirestoreError(error);
+    if (classified.code !== "invalid_cursor") {
+      logFirestoreOperationError({
+        operation: "getFyudeeGoHistoryPage",
+        fyugoId,
+        hasCursor,
+        error,
+        classified,
+      });
     }
-    throw classifyFirestoreError(error);
+    throw classified;
   }
 }
 
 /**
- * Atomically creates one immutable play history record and updates the corresponding
- * aggregate statistics document inside a single Firestore transaction.
- * Prevents duplicate completion submissions by checking playId existence first.
+ * Atomically creates one immutable history record under
+ * `fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos/{historyDocumentId}`
+ * and updates the corresponding aggregate statistics document inside a Firestore transaction.
+ * Prevents duplicate completion submissions by checking playId existence before writing.
  */
 export async function recordCompletedPlay(params: {
   fyudeeId: string;
@@ -236,16 +292,25 @@ export async function recordCompletedPlay(params: {
 
   try {
     const db = dbOverride ?? getFirestoreDb();
-    const playRef = getFyudeeHistoryCollectionRef(db, fyudeeId, fyugoId).doc(playId);
+    const fyudeegosCollection = getFyudeeHistoryCollectionRef(db, fyudeeId, fyugoId);
     const statsRef = getFyudeeStatsDocRef(db, fyudeeId, fyugoId);
+
+    const baseDocId = buildBaseHistoryDocumentId({
+      fyugoId,
+      fyudeeId,
+      completedAt: completedAtDate,
+    });
 
     const txResult = await db.runTransaction(async (tx) => {
       // All reads must occur before writes in a Firestore transaction.
-      const existingPlaySnap = await tx.get(playRef);
+      const existingByPlayIdSnap = await tx.get(
+        fyudeegosCollection.where("playId", "==", playId).limit(1),
+      );
       const existingStatsSnap = await tx.get(statsRef);
 
-      if (existingPlaySnap.exists) {
-        const existingPlayData = existingPlaySnap.data() as StoredHistoryDocument<unknown>;
+      if (!existingByPlayIdSnap.empty) {
+        const existingDoc = existingByPlayIdSnap.docs[0]!;
+        const existingPlayData = existingDoc.data() as StoredHistoryDocument<unknown>;
         const existingStatsData = existingStatsSnap.exists
           ? (existingStatsSnap.data() as StoredStatsDocument<unknown>)
           : computeNextFyudeeStats({
@@ -259,9 +324,57 @@ export async function recordCompletedPlay(params: {
 
         return {
           duplicate: true,
-          play: serializeHistoryDocument(existingPlayData),
+          play: serializeHistoryDocument(existingPlayData, existingDoc.id),
           stats: serializeStatsDocument(existingStatsData),
         };
+      }
+
+      // Resolve deterministic collision-safe document ID if another play completed in the same UTC second.
+      let targetDocRef = fyudeegosCollection.doc(baseDocId);
+      let targetDocId = baseDocId;
+
+      for (let attemptIndex = 0; attemptIndex < 16; attemptIndex += 1) {
+        const candidateId = buildCollisionSafeHistoryDocumentId({
+          baseId: baseDocId,
+          playId,
+          attemptIndex,
+        });
+        const candidateRef = fyudeegosCollection.doc(candidateId);
+        const candidateSnap = await tx.get(candidateRef);
+
+        if (!candidateSnap.exists) {
+          targetDocRef = candidateRef;
+          targetDocId = candidateId;
+          break;
+        }
+
+        const candidateData = candidateSnap.data() as StoredHistoryDocument<unknown> | undefined;
+        if (candidateData?.playId === playId) {
+          const existingStatsData = existingStatsSnap.exists
+            ? (existingStatsSnap.data() as StoredStatsDocument<unknown>)
+            : computeNextFyudeeStats({
+                existing: null,
+                fyudeeId,
+                fyugoId,
+                play: validatedPlay,
+                completedAt: completedAtTs,
+                updatedAt: completedAtTs,
+              });
+
+          return {
+            duplicate: true,
+            play: serializeHistoryDocument(candidateData, candidateId),
+            stats: serializeStatsDocument(existingStatsData),
+          };
+        }
+
+        if (attemptIndex === 15) {
+          throw new FirestoreServiceError(
+            "transaction_failed",
+            "Unable to allocate a unique history document ID.",
+            503,
+          );
+        }
       }
 
       const historyDoc: StoredHistoryDocument<Timestamp> = {
@@ -290,21 +403,25 @@ export async function recordCompletedPlay(params: {
         updatedAt: completedAtTs,
       });
 
-      tx.create(playRef, historyDoc);
+      tx.create(targetDocRef, historyDoc);
       tx.set(statsRef, nextStatsDoc);
 
       return {
         duplicate: false,
-        play: serializeHistoryDocument(historyDoc),
+        play: serializeHistoryDocument(historyDoc, targetDocId),
         stats: serializeStatsDocument(nextStatsDoc),
       };
     });
 
     return txResult;
   } catch (error) {
-    if (error instanceof FirestoreServiceError) {
-      throw error;
-    }
-    throw classifyFirestoreError(error);
+    const classified = classifyFirestoreError(error);
+    logFirestoreOperationError({
+      operation: "recordCompletedPlay",
+      fyugoId,
+      error,
+      classified,
+    });
+    throw classified;
   }
 }

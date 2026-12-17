@@ -93,18 +93,22 @@ export function mapFirestoreErrorToResponse(
   error: unknown,
 ): NextResponse<FyudeeStatsApiErrorResponse> {
   if (error instanceof FirestoreServiceError) {
-    return jsonError(
-      error.httpStatus,
-      error.code === "invalid_cursor" ? "invalid_cursor" : "service_unavailable",
-      error.message,
-      error.code,
-    );
+    let errorKey = "service_unavailable";
+    if (error.code === "invalid_cursor") {
+      errorKey = "invalid_cursor";
+    } else if (error.code === "missing_index") {
+      errorKey = "missing_index";
+    } else if (error.code === "unexpected_error") {
+      errorKey = "internal_server_error";
+    }
+
+    return jsonError(error.httpStatus, errorKey, error.message, error.code);
   }
 
   return jsonError(
-    503,
-    "service_unavailable",
-    "Player persistence service is temporarily unavailable.",
-    "firestore_unavailable",
+    500,
+    "internal_server_error",
+    "An unexpected server error occurred.",
+    "unexpected_error",
   );
 }

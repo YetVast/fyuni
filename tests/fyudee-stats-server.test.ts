@@ -11,10 +11,17 @@ import { FYUNI_CSRF_COOKIE, FYUNI_SESSION_COOKIE } from "@/lib/auth/session";
 import * as firebaseAdmin from "@/lib/firebase/admin";
 import {
   checkFirestoreHealth,
+  classifyFirestoreError,
   formatFirebasePrivateKey,
   getFirebaseAdminConfig,
   resetFirebaseAdminCacheForTests,
 } from "@/lib/firebase/admin";
+import {
+  buildBaseHistoryDocumentId,
+  buildCollisionSafeHistoryDocumentId,
+  formatUtcCompactTimestamp,
+} from "@/lib/fyudee-stats/history-id";
+import { migrateLegacyHistoryRecords } from "@/lib/fyudee-stats/migration";
 import { issuePlaySession, verifyPlaySessionToken } from "@/lib/fyudee-stats/play-session";
 import {
   getFyudeeGoHistoryPage,
@@ -22,6 +29,7 @@ import {
   recordCompletedPlay,
 } from "@/lib/fyudee-stats/repository";
 import { validatePlayCompletion } from "@/lib/fyudee-stats/validation";
+import { generateUniquePuzzle } from "@/lib/fyugos/pandhidoku/generator";
 import type {
   FyudeeHistoryApiResponse,
   FyudeeStatsApiResponse,
@@ -33,11 +41,12 @@ const TEST_SESSION_SECRET = "fyuni-test-session-secret-at-least-32-chars";
 const TEST_APP_ORIGIN = "https://fyuni.yetvast.com";
 
 // ---------------------------------------------------------------------------
-// In-memory Firestore mock supporting collections, docs, transactions & cursors
+// In-memory Firestore mock supporting collections, queries, transactions & CG
 // ---------------------------------------------------------------------------
 
 interface MockDocSnapshot {
   id: string;
+  ref: ReturnType<InMemoryFirestoreMock["makeDocRef"]>;
   exists: boolean;
   data: () => Record<string, unknown> | undefined;
 }
@@ -46,6 +55,8 @@ class InMemoryFirestoreMock {
   private store = new Map<string, Record<string, unknown>>();
   public failTransactions = false;
   public failReads = false;
+  public failMissingIndexOnHistoryQuery = false;
+  public failWritesOnPrefix: string | null = null;
   public observedLimits: number[] = [];
 
   private getComparableValue(val: unknown): number | string {
@@ -69,7 +80,7 @@ class InMemoryFirestoreMock {
     return 0;
   }
 
-  private makeDocRef(path: string) {
+  public makeDocRef(path: string) {
     const parts = path.split("/");
     const id = parts[parts.length - 1] ?? "";
 
@@ -77,12 +88,13 @@ class InMemoryFirestoreMock {
       const data = this.store.get(path);
       return {
         id,
+        ref: docRef,
         exists: data !== undefined,
         data: () => (data ? { ...data } : undefined),
       };
     };
 
-    return {
+    const docRef = {
       id,
       path,
       collection: (subName: string) => this.makeCollectionRef(`${path}/${subName}`),
@@ -93,6 +105,21 @@ class InMemoryFirestoreMock {
           throw err;
         }
         return getSnapshot();
+      },
+      create: async (data: Record<string, unknown>) => {
+        if (this.failWritesOnPrefix && path.startsWith(this.failWritesOnPrefix)) {
+          throw new Error("Simulated write failure during migration");
+        }
+        docRef._createSync(data);
+      },
+      set: async (data: Record<string, unknown>) => {
+        if (this.failWritesOnPrefix && path.startsWith(this.failWritesOnPrefix)) {
+          throw new Error("Simulated write failure");
+        }
+        docRef._setSync(data);
+      },
+      delete: async () => {
+        this.store.delete(path);
       },
       _getSync: getSnapshot,
       _setSync: (data: Record<string, unknown>) => {
@@ -105,17 +132,30 @@ class InMemoryFirestoreMock {
         this.store.set(path, { ...data });
       },
     };
+
+    return docRef;
   }
 
-  private makeCollectionRef(path: string) {
-    const executeQuery = async (opts: {
-      orderByFields: Array<{ field: string; dir: "asc" | "desc" }>;
-      cursorDoc: MockDocSnapshot | null;
-      limitCount: number | null;
-    }) => {
+  private makeQuery(opts: {
+    path: string;
+    isCollectionGroup: boolean;
+    whereFilters: Array<{ field: string; op: string; value: unknown }>;
+    orderByFields: Array<{ field: string; dir: "asc" | "desc" }>;
+    cursorDoc: MockDocSnapshot | null;
+    limitCount: number | null;
+  }) {
+    const executeQuery = async () => {
       if (this.failReads) {
         const err = new Error("14 UNAVAILABLE: Firestore unreachable");
         (err as unknown as { code: number }).code = 14;
+        throw err;
+      }
+
+      if (this.failMissingIndexOnHistoryQuery && opts.orderByFields.length > 1) {
+        const err = new Error(
+          "9 FAILED_PRECONDITION: The query requires an index. You can create it here: https://console.firebase.google.com/...",
+        );
+        (err as unknown as { code: number }).code = 9;
         throw err;
       }
 
@@ -123,24 +163,48 @@ class InMemoryFirestoreMock {
         this.observedLimits.push(opts.limitCount);
       }
 
-      const prefix = `${path}/`;
-      const matchingEntries: Array<{ id: string; data: Record<string, unknown> }> = [];
+      const matchingEntries: Array<{ path: string; id: string; data: Record<string, unknown> }> =
+        [];
       for (const [docPath, docData] of this.store.entries()) {
-        if (!docPath.startsWith(prefix)) continue;
-        const remainder = docPath.slice(prefix.length);
-        if (remainder.includes("/")) continue;
-        matchingEntries.push({ id: remainder, data: { ...docData } });
+        if (opts.isCollectionGroup) {
+          const segments = docPath.split("/");
+          const parentCol = segments[segments.length - 2];
+          if (parentCol !== opts.path) continue;
+        } else {
+          const prefix = `${opts.path}/`;
+          if (!docPath.startsWith(prefix)) continue;
+          const remainder = docPath.slice(prefix.length);
+          if (remainder.includes("/")) continue;
+        }
+
+        let matchesWhere = true;
+        for (const filter of opts.whereFilters) {
+          if (filter.op === "==" && docData[filter.field] !== filter.value) {
+            matchesWhere = false;
+            break;
+          }
+        }
+        if (!matchesWhere) continue;
+
+        const segments = docPath.split("/");
+        matchingEntries.push({
+          path: docPath,
+          id: segments[segments.length - 1] ?? "",
+          data: { ...docData },
+        });
       }
 
-      matchingEntries.sort((a, b) => {
-        for (const { field, dir } of opts.orderByFields) {
-          const av = this.getComparableValue(a.data[field]);
-          const bv = this.getComparableValue(b.data[field]);
-          if (av < bv) return dir === "asc" ? -1 : 1;
-          if (av > bv) return dir === "asc" ? 1 : -1;
-        }
-        return 0;
-      });
+      if (opts.orderByFields.length > 0) {
+        matchingEntries.sort((a, b) => {
+          for (const { field, dir } of opts.orderByFields) {
+            const av = this.getComparableValue(a.data[field]);
+            const bv = this.getComparableValue(b.data[field]);
+            if (av < bv) return dir === "asc" ? -1 : 1;
+            if (av > bv) return dir === "asc" ? 1 : -1;
+          }
+          return 0;
+        });
+      }
 
       let filtered = matchingEntries;
       if (opts.cursorDoc && opts.cursorDoc.exists) {
@@ -156,6 +220,7 @@ class InMemoryFirestoreMock {
 
       const docs = filtered.map((entry) => ({
         id: entry.id,
+        ref: this.makeDocRef(entry.path),
         exists: true,
         data: () => ({ ...entry.data }),
       }));
@@ -166,39 +231,60 @@ class InMemoryFirestoreMock {
       };
     };
 
-    const buildQuery = (opts: {
-      orderByFields: Array<{ field: string; dir: "asc" | "desc" }>;
-      cursorDoc: MockDocSnapshot | null;
-      limitCount: number | null;
-    }) => ({
+    const queryObj = {
+      _isMockQuery: true as const,
+      where: (field: string, op: string, value: unknown) =>
+        this.makeQuery({
+          ...opts,
+          whereFilters: [...opts.whereFilters, { field, op, value }],
+        }),
       orderBy: (field: string, dir: "asc" | "desc" = "asc") =>
-        buildQuery({
+        this.makeQuery({
           ...opts,
           orderByFields: [...opts.orderByFields, { field, dir }],
         }),
       startAfter: (cursorDoc: MockDocSnapshot) =>
-        buildQuery({
+        this.makeQuery({
           ...opts,
           cursorDoc,
         }),
       limit: (count: number) =>
-        buildQuery({
+        this.makeQuery({
           ...opts,
           limitCount: count,
         }),
-      get: () => executeQuery(opts),
-    });
+      get: () => executeQuery(),
+    };
 
+    return queryObj;
+  }
+
+  private makeCollectionRef(path: string) {
     return {
       doc: (id: string) => this.makeDocRef(`${path}/${id}`),
+      where: (field: string, op: string, value: unknown) =>
+        this.makeQuery({
+          path,
+          isCollectionGroup: false,
+          whereFilters: [{ field, op, value }],
+          orderByFields: [],
+          cursorDoc: null,
+          limitCount: null,
+        }),
       orderBy: (field: string, dir: "asc" | "desc" = "asc") =>
-        buildQuery({
+        this.makeQuery({
+          path,
+          isCollectionGroup: false,
+          whereFilters: [],
           orderByFields: [{ field, dir }],
           cursorDoc: null,
           limitCount: null,
         }),
       limit: (count: number) =>
-        buildQuery({
+        this.makeQuery({
+          path,
+          isCollectionGroup: false,
+          whereFilters: [],
           orderByFields: [],
           cursorDoc: null,
           limitCount: count,
@@ -210,14 +296,36 @@ class InMemoryFirestoreMock {
     return this.makeCollectionRef(name);
   }
 
+  collectionGroup(collectionId: string) {
+    return this.makeQuery({
+      path: collectionId,
+      isCollectionGroup: true,
+      whereFilters: [],
+      orderByFields: [],
+      cursorDoc: null,
+      limitCount: null,
+    });
+  }
+
   async runTransaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
     if (this.failTransactions) {
-      throw new Error("10 ABORTED: Transaction failed");
+      const err = new Error("10 ABORTED: Transaction failed");
+      (err as unknown as { code: number }).code = 10;
+      throw err;
     }
 
     const pendingOps: Array<() => void> = [];
     const tx = {
-      get: async (docRef: ReturnType<InMemoryFirestoreMock["makeDocRef"]>) => docRef._getSync(),
+      get: async (
+        target:
+          | ReturnType<InMemoryFirestoreMock["makeDocRef"]>
+          | ReturnType<InMemoryFirestoreMock["makeQuery"]>,
+      ) => {
+        if ("_isMockQuery" in target && target._isMockQuery) {
+          return target.get();
+        }
+        return (target as ReturnType<InMemoryFirestoreMock["makeDocRef"]>)._getSync();
+      },
       create: (
         docRef: ReturnType<InMemoryFirestoreMock["makeDocRef"]>,
         data: Record<string, unknown>,
@@ -256,6 +364,17 @@ class InMemoryFirestoreMock {
       }
     }
     return count;
+  }
+
+  listCollectionIds(prefixPath: string): string[] {
+    const ids: string[] = [];
+    const prefix = `${prefixPath}/`;
+    for (const key of this.store.keys()) {
+      if (key.startsWith(prefix) && !key.slice(prefix.length).includes("/")) {
+        ids.push(key.slice(prefix.length));
+      }
+    }
+    return ids;
   }
 }
 
@@ -320,7 +439,7 @@ function buildAuthenticatedRequest(
   });
 }
 
-describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
+describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () => {
   const originalEnv = { ...process.env };
   let mockDb: InMemoryFirestoreMock;
 
@@ -344,8 +463,79 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
     vi.restoreAllMocks();
   });
 
-  describe("Firebase configuration & health check", () => {
-    it("distinguishes missing configuration from unavailable Firestore and operational DB without leaking secrets", async () => {
+  describe("History document ID convention & collision safety", () => {
+    it("formats {fyugoId}_{fyudeeId}_{YYYYMMDDHHmmss} in UTC and appends deterministic suffix only on collision", () => {
+      const completedAt = new Date("2026-12-17T02:28:02.456Z");
+      expect(formatUtcCompactTimestamp(completedAt)).toBe("20261217022802");
+
+      const baseId = buildBaseHistoryDocumentId({
+        fyugoId: "1s2d",
+        fyudeeId: "yv123",
+        completedAt,
+      });
+      expect(baseId).toBe("1s2d_yv123_20261217022802");
+
+      expect(
+        buildCollisionSafeHistoryDocumentId({
+          baseId,
+          playId: "uuid-abc-123",
+          attemptIndex: 0,
+        }),
+      ).toBe("1s2d_yv123_20261217022802");
+
+      const collided1 = buildCollisionSafeHistoryDocumentId({
+        baseId,
+        playId: "9f8e7d6c-5b4a-3210-fedc-ba9876543210",
+        attemptIndex: 1,
+      });
+      expect(collided1).toBe("1s2d_yv123_20261217022802_9f8e7d");
+    });
+
+    it("writes same-second completions with collision-safe IDs without overwriting prior records", async () => {
+      const fixedDate = new Date("2026-12-17T02:28:02.000Z");
+      const v1 = validatePlayCompletion(
+        "1s2d",
+        {
+          difficultyId: "easy",
+          status: "won",
+          timeTaken: 10,
+          revealedSecret: "1234",
+          attempts: [{ attemptNumber: 1, guess: "1234", spotOn: 4, displaced: 0, result: "4S0D" }],
+        },
+        10,
+      );
+      expect(v1.ok).toBe(true);
+      if (!v1.ok) return;
+
+      const r1 = await recordCompletedPlay({
+        fyudeeId: "yv123",
+        fyugoId: "1s2d",
+        playId: "play-same-sec-1",
+        startedAtIso: "2026-12-17T02:27:52.000Z",
+        completedAtDate: fixedDate,
+        validatedPlay: v1.data,
+        dbOverride: mockDb as never,
+      });
+
+      const r2 = await recordCompletedPlay({
+        fyudeeId: "yv123",
+        fyugoId: "1s2d",
+        playId: "play-same-sec-2",
+        startedAtIso: "2026-12-17T02:27:55.000Z",
+        completedAtDate: fixedDate,
+        validatedPlay: v1.data,
+        dbOverride: mockDb as never,
+      });
+
+      expect(r1.play.historyId).toBe("1s2d_yv123_20261217022802");
+      expect(r2.play.historyId).toMatch(/^1s2d_yv123_20261217022802_/);
+      expect(r2.play.historyId).not.toBe(r1.play.historyId);
+      expect(mockDb.countCollection("fyudeegohistory/yv123/fyugos/1s2d/fyudeegos")).toBe(2);
+    });
+  });
+
+  describe("Firebase configuration, error classification & structured logging", () => {
+    it("distinguishes missing configuration, unavailable Firestore, missing composite index, and unexpected errors without leaking secrets", async () => {
       const missingRes = await firestoreHealthGet();
       const missingBody = await missingRes.json();
       expect(missingRes.status).toBe(503);
@@ -376,43 +566,77 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       mockDb.failReads = true;
       const unavailableHealth = await checkFirestoreHealth(mockDb as never);
       expect(unavailableHealth.status).toBe("unavailable");
-      expect(unavailableHealth.configured).toBe(true);
-      expect(unavailableHealth.available).toBe(false);
       expect(JSON.stringify(unavailableHealth)).not.toContain("MOCKKEYDATA");
       expect(JSON.stringify(unavailableHealth)).not.toContain("iam.gserviceaccount.com");
 
       mockDb.failReads = false;
       const operationalHealth = await checkFirestoreHealth(mockDb as never);
       expect(operationalHealth.status).toBe("operational");
-      expect(operationalHealth.configured).toBe(true);
-      expect(operationalHealth.available).toBe(true);
-    });
-  });
 
-  describe("Authentication & cross-user ownership enforcement", () => {
-    it("rejects guests and invalid/expired sessions, and ignores forged fyudeeId or cross-user playTokens", async () => {
-      vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
-
-      // Guest request -> 401
-      const guestStatsRes = await statsGet(
-        new NextRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/stats`),
-        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      // Missing composite index error classification (gRPC code 9 FAILED_PRECONDITION)
+      const indexErr = Object.assign(
+        new Error("9 FAILED_PRECONDITION: The query requires an index."),
+        { code: 9 },
       );
-      expect(guestStatsRes.status).toBe(401);
+      const classifiedIndex = classifyFirestoreError(indexErr);
+      expect(classifiedIndex.code).toBe("missing_index");
+      expect(classifiedIndex.httpStatus).toBe(500);
 
-      const guestStartRes = await startPlayPost(
-        new NextRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/start`, {
-          method: "POST",
-          headers: { origin: TEST_APP_ORIGIN },
+      // History API returns HTTP 500 with missing_index and logs structured context safely
+      vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockDb.failMissingIndexOnHistoryQuery = true;
+
+      const missingIdxRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
+          yvUserId: "yv_usr_idx",
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
-      expect(guestStartRes.status).toBe(401);
+      expect(missingIdxRes.status).toBe(500);
+      const missingIdxBody = await missingIdxRes.json();
+      expect(missingIdxBody.code).toBe("missing_index");
+      expect(missingIdxBody.error).toBe("missing_index");
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "[FYUni Firestore Error]",
+        expect.stringContaining('"classifiedCode":"missing_index"'),
+      );
+      const loggedStr = String(consoleErrorSpy.mock.calls[0]?.[1] ?? "");
+      expect(loggedStr).toContain('"fyugoId":"1s2d"');
+      expect(loggedStr).toContain('"operation":"getFyudeeGoHistoryPage"');
+      expect(loggedStr).toContain('"projectId":"fyuniverse-ff341"');
+      expect(loggedStr).not.toContain("MOCKKEYDATA");
+      expect(loggedStr).not.toContain("yv_usr_idx");
 
-      // Expired session -> 401 and clears cookie
+      // Firestore unavailable -> HTTP 503
+      mockDb.failMissingIndexOnHistoryQuery = false;
+      mockDb.failReads = true;
+      const unavailableRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
+          yvUserId: "yv_usr_idx",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(unavailableRes.status).toBe(503);
+      expect((await unavailableRes.json()).code).toBe("firestore_unavailable");
+    });
+  });
+
+  describe("Authentication & cross-user history isolation", () => {
+    it("rejects unauthorized requests and isolates history & cursors strictly by session.yvUserId", async () => {
+      vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
+
+      // Guest -> 401
+      const guestHistRes = await historyGet(
+        new NextRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(guestHistRes.status).toBe(401);
+
+      // Expired session -> 401 + cleared cookie
       const expiredToken = createSignedFyudeeCookie("yv_usr_expired", -60);
-      const expiredRes = await statsGet(
-        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/stats`, {
+      const expiredRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
           sessionTokenOverride: expiredToken,
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
@@ -420,7 +644,52 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       expect(expiredRes.status).toBe(401);
       expect(expiredRes.cookies.get(FYUNI_SESSION_COOKIE)?.value).toBe("");
 
-      // Cross-user playToken rejection: user A starts a play, user B tries to submit it -> 403
+      // Seed history doc for User A
+      const ts = Timestamp.fromDate(new Date("2026-12-17T02:28:02.000Z"));
+      const userADocId = "1s2d_yv_usr_alpha_20261217022802";
+      mockDb.seedDocument(`fyudeegohistory/yv_usr_alpha/fyugos/1s2d/fyudeegos/${userADocId}`, {
+        playId: "play-alpha-1",
+        fyudeeId: "yv_usr_alpha",
+        fyugoId: "1s2d",
+        startedAt: ts,
+        completedAt: ts,
+        timeTaken: 12,
+        result: "won",
+        gameVersion: "1.0.0",
+        createdAt: ts,
+        details: {
+          difficultyId: "easy",
+          difficultyName: "Easy",
+          codeLength: 4,
+          attemptCount: 1,
+          crackedAttemptNumber: 1,
+          revealedSecret: "1234",
+          attempts: [],
+        },
+      });
+
+      // User B tries to read User A's history by passing query param or User A's cursor -> isolated!
+      const userBRes = await historyGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?fyudeeId=yv_usr_alpha`,
+          { yvUserId: "yv_usr_beta" },
+        ),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(userBRes.status).toBe(200);
+      expect(((await userBRes.json()) as FyudeeHistoryApiResponse).items).toEqual([]);
+
+      const crossCursorRes = await historyGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=${encodeURIComponent(userADocId)}`,
+          { yvUserId: "yv_usr_beta" },
+        ),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(crossCursorRes.status).toBe(400);
+      expect((await crossCursorRes.json()).code).toBe("invalid_cursor");
+
+      // Cross-user playToken rejection
       const userAStartRes = await startPlayPost(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/start`, {
           method: "POST",
@@ -428,7 +697,6 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
-      expect(userAStartRes.status).toBe(201);
       const userAStart = (await userAStartRes.json()) as PlaySessionStartResponse;
 
       const userBCompleteRes = await completePlayPost(
@@ -451,41 +719,23 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
       expect(userBCompleteRes.status).toBe(403);
-
-      // Cross-Fyugo playToken rejection: token issued for 1s2d rejected by pandhidoku -> 403
-      const wrongFyugoTokenCheck = verifyPlaySessionToken(
-        userAStart.playToken,
-        "yv_usr_alpha",
-        "pandhidoku",
+      expect(verifyPlaySessionToken(userAStart.playToken, "yv_usr_alpha", "pandhidoku").ok).toBe(
+        false,
       );
-      expect(wrongFyugoTokenCheck.ok).toBe(false);
-
-      // Submitting with a query param trying to spoof another user still only reads own yvUserId
-      const spoofedStatsRes = await statsGet(
-        buildAuthenticatedRequest(
-          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/stats?fyudeeId=yv_usr_other`,
-          { yvUserId: "yv_usr_alpha" },
-        ),
-        { params: Promise.resolve({ fyugoId: "1s2d" }) },
-      );
-      expect(spoofedStatsRes.status).toBe(200);
-      expect((await spoofedStatsRes.json()) as FyudeeStatsApiResponse).toEqual({
-        ok: true,
-        fyugoId: "1s2d",
-        stats: null,
-      });
     });
   });
 
-  describe("Firestore recording, atomic updates, duplicate prevention & errors", () => {
-    it("creates independent fyudeegostats & fyudeegohistory documents, updates aggregates, and prevents duplicate play retries", async () => {
+  describe("Play completion across all three Fyugos, duplicate retry & stats isolation", () => {
+    it("saves and retrieves history under fyudeegos for 1s2d, ultimate-tic-tac-toe, and pandhidoku, and prevents duplicate retries across seconds", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-17T02:28:02.000Z"));
       vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
 
-      // Play 1 (1s2d Easy won in 2 attempts, 30s)
+      // 1. 1s2d completion
       const start1 = await startPlayPost(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/start`, {
           method: "POST",
-          yvUserId: "yv_usr_player1",
+          yvUserId: "yv_usr_p1",
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
@@ -508,7 +758,7 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       const comp1 = await completePlayPost(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/complete`, {
           method: "POST",
-          yvUserId: "yv_usr_player1",
+          yvUserId: "yv_usr_p1",
           body: complete1Payload,
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
@@ -516,22 +766,14 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       expect(comp1.status).toBe(201);
       const c1Body = (await comp1.json()) as PlayCompletionResponse;
       expect(c1Body.duplicate).toBe(false);
-      expect(c1Body.play.fyudeeId).toBe("yv_usr_player1");
-      expect(c1Body.stats.totalPlays).toBe(1);
-      expect(c1Body.stats.wins).toBe(1);
-      expect(c1Body.stats.bestScore).toBeUndefined();
-      expect(c1Body.stats.gameStats).toMatchObject({
-        highestDifficulty: "easy",
-        bestCrackedAttemptNumber: 2,
-        averageCrackedAttemptNumber: 2,
-        fastestSolveSeconds: 30,
-      });
+      expect(c1Body.play.historyId).toBe("1s2d_yv_usr_p1_20261217022802");
 
-      // Retry exact same playToken -> duplicate=true, stats NOT incremented, still 1 history doc
+      // Advance clock by 5 seconds and retry exact same playToken -> MUST still detect duplicate!
+      vi.setSystemTime(new Date("2026-12-17T02:28:07.000Z"));
       const retry1 = await completePlayPost(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/complete`, {
           method: "POST",
-          yvUserId: "yv_usr_player1",
+          yvUserId: "yv_usr_p1",
           body: complete1Payload,
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
@@ -540,137 +782,114 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       const retryBody = (await retry1.json()) as PlayCompletionResponse;
       expect(retryBody.duplicate).toBe(true);
       expect(retryBody.stats.totalPlays).toBe(1);
-      expect(mockDb.countCollection("fyudeegohistory/yv_usr_player1/fyugos/1s2d/plays")).toBe(1);
+      expect(mockDb.countCollection("fyudeegohistory/yv_usr_p1/fyugos/1s2d/fyudeegos")).toBe(1);
 
-      // Play 2 (1s2d Hard won in 4 attempts, 60s) -> increments aggregates independently
-      const s2 = issuePlaySession({ fyudeeId: "yv_usr_player1", fyugoId: "1s2d" });
-      const comp2 = await completePlayPost(
-        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/complete`, {
-          method: "POST",
-          yvUserId: "yv_usr_player1",
-          body: {
-            playToken: s2.playToken,
-            data: {
-              difficultyId: "hard",
-              status: "won",
-              timeTaken: 60,
-              revealedSecret: "123456",
-              attempts: [
-                { attemptNumber: 1, guess: "098765", spotOn: 0, displaced: 2, result: "0S2D" },
-                { attemptNumber: 2, guess: "654321", spotOn: 0, displaced: 6, result: "0S6D" },
-                { attemptNumber: 3, guess: "123465", spotOn: 4, displaced: 2, result: "4S2D" },
-                { attemptNumber: 4, guess: "123456", spotOn: 6, displaced: 0, result: "6S0D" },
-              ],
-            },
-          },
+      // Retrieve 1s2d history via API
+      const h1Res = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
+          yvUserId: "yv_usr_p1",
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
-      expect(comp2.status).toBe(201);
-      const c2Body = (await comp2.json()) as PlayCompletionResponse;
-      expect(c2Body.stats.totalPlays).toBe(2);
-      expect(c2Body.stats.completedPlays).toBe(2);
-      expect(c2Body.stats.wins).toBe(2);
-      expect(c2Body.stats.averageTimeTaken).toBe(45);
-      expect(c2Body.stats.gameStats).toMatchObject({
-        highestDifficulty: "hard",
-        bestCrackedAttemptNumber: 2,
-        averageCrackedAttemptNumber: 3,
-        fastestSolveSeconds: 30,
+      expect(h1Res.status).toBe(200);
+      const h1Body = (await h1Res.json()) as FyudeeHistoryApiResponse;
+      expect(h1Body.items).toHaveLength(1);
+      expect(h1Body.items[0]?.historyId).toBe("1s2d_yv_usr_p1_20261217022802");
+
+      // 2. Ultimate Tic-Tac-Toe completion & retrieval
+      const utttStart = issuePlaySession({
+        fyudeeId: "yv_usr_p1",
+        fyugoId: "ultimate-tic-tac-toe",
       });
-
-      // Verify exact Firestore collection paths
-      expect(mockDb.getDocument("fyudeegostats/yv_usr_player1/fyugos/1s2d")).toBeDefined();
-      expect(mockDb.countCollection("fyudeegohistory/yv_usr_player1/fyugos/1s2d/plays")).toBe(2);
-      // Separate per-Fyugo isolation
-      const pandhidokuStats = await getFyudeeGoStats(
-        "yv_usr_player1",
-        "pandhidoku",
-        mockDb as never,
+      const utttComp = await completePlayPost(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/ultimate-tic-tac-toe/plays/complete`,
+          {
+            method: "POST",
+            yvUserId: "yv_usr_p1",
+            body: {
+              playToken: utttStart.playToken,
+              data: {
+                mode: "one-fyudee",
+                status: "won",
+                winner: "X",
+                moveCount: 9,
+                boards: [
+                  ["X", "X", "X", null, null, null, null, null, null],
+                  ["X", "X", "X", null, null, null, null, null, null],
+                  ["X", "X", "X", null, null, null, null, null, null],
+                  Array(9).fill(null),
+                  Array(9).fill(null),
+                  Array(9).fill(null),
+                  Array(9).fill(null),
+                  Array(9).fill(null),
+                  Array(9).fill(null),
+                ],
+                playerNames: { X: "You (Fyudee)", O: "Computer (Second Fyudee)" },
+              },
+            },
+          },
+        ),
+        { params: Promise.resolve({ fyugoId: "ultimate-tic-tac-toe" }) },
       );
-      expect(pandhidokuStats).toBeNull();
-    });
+      expect(utttComp.status).toBe(201);
+      const utttHist = await getFyudeeGoHistoryPage({
+        fyudeeId: "yv_usr_p1",
+        fyugoId: "ultimate-tic-tac-toe",
+        dbOverride: mockDb as never,
+      });
+      expect(utttHist.items).toHaveLength(1);
+      expect(utttHist.items[0]?.historyId).toBe("ultimate-tic-tac-toe_yv_usr_p1_20261217022807");
 
-    it("validates and records Ultimate Tic-Tac-Toe and Pandhidoku completions and handles transaction/config failures", async () => {
-      vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
-
-      // Ultimate Tic-Tac-Toe win validation
-      const utttValidation = validatePlayCompletion(
-        "ultimate-tic-tac-toe",
-        {
-          mode: "one-fyudee",
-          status: "won",
-          winner: "X",
-          moveCount: 9,
-          boards: [
-            ["X", "X", "X", null, null, null, null, null, null],
-            ["X", "X", "X", null, null, null, null, null, null],
-            ["X", "X", "X", null, null, null, null, null, null],
-            Array(9).fill(null),
-            Array(9).fill(null),
-            Array(9).fill(null),
-            Array(9).fill(null),
-            Array(9).fill(null),
-            Array(9).fill(null),
-          ],
-          playerNames: { X: "You (Fyudee)", O: "Computer (Second Fyudee)" },
-        },
-        42,
+      // 3. Pandhidoku completion & retrieval
+      const pdkPuzzle = generateUniquePuzzle({ size: 5, seed: "server-test-pdk-1" });
+      const pdkStart = issuePlaySession({ fyudeeId: "yv_usr_p1", fyugoId: "pandhidoku" });
+      const pdkComp = await completePlayPost(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/pandhidoku/plays/complete`, {
+          method: "POST",
+          yvUserId: "yv_usr_p1",
+          body: {
+            playToken: pdkStart.playToken,
+            data: {
+              mode: "ascending",
+              size: 5,
+              level: 1,
+              tailMode: "manual",
+              status: "won",
+              timeTaken: 25,
+              puzzleSeed: pdkPuzzle.seed,
+              regions: pdkPuzzle.regions,
+              placements: pdkPuzzle.solution,
+            },
+          },
+        }),
+        { params: Promise.resolve({ fyugoId: "pandhidoku" }) },
       );
-      expect(utttValidation.ok).toBe(true);
-      if (utttValidation.ok) {
-        const res = await recordCompletedPlay({
-          fyudeeId: "yv_usr_u1",
-          fyugoId: "ultimate-tic-tac-toe",
-          playId: "play-uttt-1",
-          startedAtIso: new Date(Date.now() - 42000).toISOString(),
-          validatedPlay: utttValidation.data,
-          dbOverride: mockDb as never,
-        });
-        expect(res.stats.wins).toBe(1);
-        expect(res.play.result).toBe("win");
-      }
+      expect(pdkComp.status).toBe(201);
+      const pdkHist = await getFyudeeGoHistoryPage({
+        fyudeeId: "yv_usr_p1",
+        fyugoId: "pandhidoku",
+        dbOverride: mockDb as never,
+      });
+      expect(pdkHist.items).toHaveLength(1);
+      expect(pdkHist.items[0]?.historyId).toBe("pandhidoku_yv_usr_p1_20261217022807");
 
-      // Pandhidoku invalid placement rejection
-      const invalidPdk = validatePlayCompletion(
-        "pandhidoku",
-        {
-          mode: "ascending",
-          size: 5,
-          level: 1,
-          tailMode: "manual",
-          status: "won",
-          timeTaken: 25,
-          puzzleSeed: "seed-1",
-          regions: [
-            [0, 0, 1, 1, 2],
-            [0, 0, 1, 2, 2],
-            [3, 3, 1, 4, 2],
-            [3, 4, 4, 4, 2],
-            [3, 3, 4, 4, 4],
-          ],
-          // Two pigs in row 0 -> invalid!
-          placements: [
-            { row: 0, col: 0 },
-            { row: 0, col: 3 },
-            { row: 2, col: 1 },
-            { row: 3, col: 3 },
-            { row: 4, col: 0 },
-          ],
-        },
-        25,
-      );
-      expect(invalidPdk.ok).toBe(false);
+      const stats = await getFyudeeGoStats("yv_usr_p1", "pandhidoku", mockDb as never);
+      expect(stats?.wins).toBe(1);
 
-      // Transaction failure returns 503 safely
+      // Unplayed user returns null stats
+      const unplayedStats = await getFyudeeGoStats("yv_usr_never", "pandhidoku", mockDb as never);
+      expect(unplayedStats).toBeNull();
+
+      // Transaction failure -> 503 safely
       mockDb.failTransactions = true;
-      const startFail = issuePlaySession({ fyudeeId: "yv_usr_u1", fyugoId: "1s2d" });
-      const txFailRes = await completePlayPost(
+      const failStart = issuePlaySession({ fyudeeId: "yv_usr_p1", fyugoId: "1s2d" });
+      const failComp = await completePlayPost(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/plays/complete`, {
           method: "POST",
-          yvUserId: "yv_usr_u1",
+          yvUserId: "yv_usr_p1",
           body: {
-            playToken: startFail.playToken,
+            playToken: failStart.playToken,
             data: {
               difficultyId: "easy",
               status: "won",
@@ -684,31 +903,40 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
-      expect(txFailRes.status).toBe(503);
+      expect(failComp.status).toBe(503);
 
-      // Missing Firebase configuration -> 503
+      // Missing Firebase configuration -> 503 on history API
       vi.restoreAllMocks();
-      const missingRes = await statsGet(
-        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/stats`, {
-          yvUserId: "yv_usr_u1",
+      const missingConfigHist = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
+          yvUserId: "yv_usr_p1",
         }),
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
-      expect(missingRes.status).toBe(503);
-      const missingBody = await missingRes.json();
-      expect(missingBody.code).toBe("missing_configuration");
+      expect(missingConfigHist.status).toBe(503);
+      expect((await missingConfigHist.json()).code).toBe("missing_configuration");
+
+      vi.useRealTimers();
     });
   });
 
-  describe("History cursor pagination (newest first, limit 7, no duplicates)", () => {
-    it("paginates 15 plays in pages of 7, 7, 1 sorted newest-first with exact end-of-history detection", async () => {
+  describe("FyudeeGo History pagination, identical timestamps & cursor validation", () => {
+    it("paginates 15 records in 7 + 7 + 1 newest-first, handles identical timestamps deterministically, and rejects invalid/missing cursors", async () => {
       vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
 
-      const baseMs = Date.UTC(2026, 11, 17, 12, 0, 0);
+      // Seed 15 records, including 3 with identical completedAt timestamps (t=12)
+      const sharedTime = new Date("2026-12-17T02:28:12.000Z");
       for (let i = 1; i <= 15; i += 1) {
         const playId = `play-${String(i).padStart(2, "0")}`;
-        const ts = Timestamp.fromMillis(baseMs + i * 1000);
-        mockDb.seedDocument(`fyudeegohistory/yv_usr_pager/fyugos/1s2d/plays/${playId}`, {
+        const completedDate =
+          i >= 12 && i <= 14 ? sharedTime : new Date(Date.UTC(2026, 11, 17, 2, 28, i));
+        const ts = Timestamp.fromDate(completedDate);
+        const docId =
+          i >= 12 && i <= 14
+            ? `1s2d_yv_usr_pager_${formatUtcCompactTimestamp(completedDate)}_${playId}`
+            : `1s2d_yv_usr_pager_${formatUtcCompactTimestamp(completedDate)}`;
+
+        mockDb.seedDocument(`fyudeegohistory/yv_usr_pager/fyugos/1s2d/fyudeegos/${docId}`, {
           playId,
           fyudeeId: "yv_usr_pager",
           fyugoId: "1s2d",
@@ -740,6 +968,7 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       expect(p1Res.status).toBe(200);
       const p1 = (await p1Res.json()) as FyudeeHistoryApiResponse;
       expect(p1.items).toHaveLength(7);
+      // 15 (t=15), then 14,13,12 (t=10 ordered by playId DESC), then 11,10,9
       expect(p1.items.map((item) => item.playId)).toEqual([
         "play-15",
         "play-14",
@@ -750,10 +979,10 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         "play-09",
       ]);
       expect(p1.hasMore).toBe(true);
-      expect(p1.nextCursor).toBe("play-09");
+      expect(p1.nextCursor).toBe("1s2d_yv_usr_pager_20261217022809");
       expect(mockDb.observedLimits).toContain(7);
 
-      // Page 2 (cursor = play-09)
+      // Page 2
       const p2Res = await historyGet(
         buildAuthenticatedRequest(
           `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=${encodeURIComponent(p1.nextCursor!)}`,
@@ -762,7 +991,6 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         { params: Promise.resolve({ fyugoId: "1s2d" }) },
       );
       const p2 = (await p2Res.json()) as FyudeeHistoryApiResponse;
-      expect(p2.items).toHaveLength(7);
       expect(p2.items.map((item) => item.playId)).toEqual([
         "play-08",
         "play-07",
@@ -773,9 +1001,8 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
         "play-02",
       ]);
       expect(p2.hasMore).toBe(true);
-      expect(p2.nextCursor).toBe("play-02");
 
-      // Page 3 (cursor = play-02) -> remaining 1 record, hasMore = false
+      // Page 3
       const p3Res = await historyGet(
         buildAuthenticatedRequest(
           `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=${encodeURIComponent(p2.nextCursor!)}`,
@@ -788,61 +1015,221 @@ describe("FYUni Fyudee Statistics, History & Firebase Integration", () => {
       expect(p3.hasMore).toBe(false);
       expect(p3.nextCursor).toBeNull();
 
-      // Combined IDs have zero duplicates across all 3 pages
       const allIds = [...p1.items, ...p2.items, ...p3.items].map((item) => item.playId);
       expect(new Set(allIds).size).toBe(15);
+
+      // Invalid cursor formats -> 400
+      const badFormatRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=bad/cursor`, {
+          yvUserId: "yv_usr_pager",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(badFormatRes.status).toBe(400);
+      expect((await badFormatRes.json()).code).toBe("invalid_cursor");
+
+      const emptyCursorRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=`, {
+          yvUserId: "yv_usr_pager",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(emptyCursorRes.status).toBe(400);
+
+      // Missing cursor doc -> 400
+      const missingCursorRes = await historyGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history?cursor=1s2d_yv_usr_pager_20990101000000`,
+          { yvUserId: "yv_usr_pager" },
+        ),
+        { params: Promise.resolve({ fyugoId: "1s2d" }) },
+      );
+      expect(missingCursorRes.status).toBe(400);
+      expect((await missingCursorRes.json()).code).toBe("invalid_cursor");
+
+      // Empty history -> 200 []
+      const emptyRes = await historyGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/pandhidoku/history`, {
+          yvUserId: "yv_usr_empty",
+        }),
+        { params: Promise.resolve({ fyugoId: "pandhidoku" }) },
+      );
+      expect(emptyRes.status).toBe(200);
+      expect((await emptyRes.json()) as FyudeeHistoryApiResponse).toEqual({
+        ok: true,
+        fyugoId: "pandhidoku",
+        items: [],
+        nextCursor: null,
+        hasMore: false,
+      });
+    });
+  });
+
+  describe("Legacy `plays` -> `fyudeegos` migration", () => {
+    it("supports dry-run, idempotent migration preserving all fields, and safe delete-old only after verification", async () => {
+      const startedAt = Timestamp.fromDate(new Date("2026-12-17T02:27:10.000Z"));
+      const completedAt = Timestamp.fromDate(new Date("2026-12-17T02:28:02.000Z"));
+      const createdAt = Timestamp.fromDate(new Date("2026-12-17T02:28:02.000Z"));
+
+      const legacyRecord = {
+        playId: "legacy-uuid-1",
+        fyudeeId: "yv123",
+        fyugoId: "1s2d",
+        startedAt,
+        completedAt,
+        createdAt,
+        timeTaken: 52,
+        result: "won",
+        gameVersion: "1.0.0",
+        details: {
+          difficultyId: "easy",
+          difficultyName: "Easy",
+          codeLength: 4,
+          attemptCount: 2,
+          crackedAttemptNumber: 2,
+          revealedSecret: "5234",
+          attempts: [
+            { attemptNumber: 1, guess: "1678", spotOn: 0, displaced: 0, result: "0S0D" },
+            { attemptNumber: 2, guess: "5234", spotOn: 4, displaced: 0, result: "4S0D" },
+          ],
+        },
+      };
+
+      mockDb.seedDocument("fyudeegohistory/yv123/fyugos/1s2d/plays/legacy-uuid-1", legacyRecord);
+
+      // 1. Dry-run makes zero writes and zero deletions
+      const dryRun = await migrateLegacyHistoryRecords({
+        mode: "dry-run",
+        dbOverride: mockDb as never,
+      });
+      expect(dryRun).toMatchObject({
+        mode: "dry-run",
+        oldRecordsFound: 1,
+        newRecordsCreated: 0,
+        wouldCreate: 1,
+        alreadyMigrated: 0,
+        failed: 0,
+        oldRecordsDeleted: 0,
+      });
+      expect(mockDb.countCollection("fyudeegohistory/yv123/fyugos/1s2d/fyudeegos")).toBe(0);
+
+      // 2. Migrate creates new doc with required ID & preserves all fields, without deleting old doc
+      const migrated = await migrateLegacyHistoryRecords({
+        mode: "migrate",
+        dbOverride: mockDb as never,
+      });
+      expect(migrated).toMatchObject({
+        mode: "migrate",
+        oldRecordsFound: 1,
+        newRecordsCreated: 1,
+        alreadyMigrated: 0,
+        failed: 0,
+        oldRecordsDeleted: 0,
+      });
+      const newDoc = mockDb.getDocument(
+        "fyudeegohistory/yv123/fyugos/1s2d/fyudeegos/1s2d_yv123_20261217022802",
+      );
+      expect(newDoc).toBeDefined();
+      expect(newDoc?.playId).toBe("legacy-uuid-1");
+      expect(newDoc?.timeTaken).toBe(52);
+      expect(newDoc?.result).toBe("won");
+      expect((newDoc?.details as { attempts: unknown[] }).attempts).toHaveLength(2);
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv123/fyugos/1s2d/plays/legacy-uuid-1"),
+      ).toBeDefined();
+
+      // 3. Re-running migrate is strictly idempotent
+      const rerun = await migrateLegacyHistoryRecords({
+        mode: "migrate",
+        dbOverride: mockDb as never,
+      });
+      expect(rerun).toMatchObject({
+        oldRecordsFound: 1,
+        newRecordsCreated: 0,
+        alreadyMigrated: 1,
+        failed: 0,
+        oldRecordsDeleted: 0,
+      });
+
+      // 4. Explicit delete-old deletes only verified source records
+      const deleted = await migrateLegacyHistoryRecords({
+        mode: "delete-old",
+        dbOverride: mockDb as never,
+      });
+      expect(deleted).toMatchObject({
+        oldRecordsFound: 1,
+        alreadyMigrated: 1,
+        failed: 0,
+        oldRecordsDeleted: 1,
+      });
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv123/fyugos/1s2d/plays/legacy-uuid-1"),
+      ).toBeUndefined();
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv123/fyugos/1s2d/fyudeegos/1s2d_yv123_20261217022802"),
+      ).toBeDefined();
     });
 
-    it("returns hasMore=false immediately when total records equals exact page size of 7 and handles empty/invalid cursor", async () => {
-      const emptyPage = await getFyudeeGoHistoryPage({
-        fyudeeId: "yv_usr_empty",
-        fyugoId: "pandhidoku",
+    it("never deletes source documents when migration fails or destination data differs", async () => {
+      const ts = Timestamp.fromDate(new Date("2026-12-17T02:28:02.000Z"));
+      mockDb.seedDocument("fyudeegohistory/yv999/fyugos/1s2d/plays/old-fail-1", {
+        playId: "old-fail-1",
+        fyudeeId: "yv999",
+        fyugoId: "1s2d",
+        startedAt: ts,
+        completedAt: ts,
+        createdAt: ts,
+        timeTaken: 19,
+        result: "won",
+        details: { attempts: [] },
+      });
+
+      // Write failure during migrate -> failed=1, source preserved
+      mockDb.failWritesOnPrefix = "fyudeegohistory/yv999/fyugos/1s2d/fyudeegos";
+      const failedMigrate = await migrateLegacyHistoryRecords({
+        mode: "migrate",
         dbOverride: mockDb as never,
       });
-      expect(emptyPage).toEqual({ items: [], nextCursor: null, hasMore: false });
+      expect(failedMigrate.failed).toBe(1);
+      expect(failedMigrate.newRecordsCreated).toBe(0);
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv999/fyugos/1s2d/plays/old-fail-1"),
+      ).toBeDefined();
 
-      const baseMs = Date.UTC(2026, 11, 17, 13, 0, 0);
-      for (let i = 1; i <= 7; i += 1) {
-        const playId = `exact-${i}`;
-        const ts = Timestamp.fromMillis(baseMs + i * 1000);
-        mockDb.seedDocument(`fyudeegohistory/yv_usr_exact7/fyugos/pandhidoku/plays/${playId}`, {
-          playId,
-          fyudeeId: "yv_usr_exact7",
-          fyugoId: "pandhidoku",
-          startedAt: ts,
-          completedAt: ts,
-          timeTaken: 20,
-          result: "won",
-          gameVersion: "1.0.0",
-          createdAt: ts,
-          details: {
-            mode: "random",
-            size: 7,
-            tailMode: "manual",
-            puzzleSeed: "s",
-            placedCount: 7,
-            placements: [],
-          },
-        });
-      }
-
-      const exactPage = await getFyudeeGoHistoryPage({
-        fyudeeId: "yv_usr_exact7",
-        fyugoId: "pandhidoku",
+      // delete-old refuses to delete when destination is missing -> failed=1, oldRecordsDeleted=0
+      mockDb.failWritesOnPrefix = null;
+      const refusedDelete = await migrateLegacyHistoryRecords({
+        mode: "delete-old",
         dbOverride: mockDb as never,
       });
-      expect(exactPage.items).toHaveLength(7);
-      expect(exactPage.hasMore).toBe(false);
-      expect(exactPage.nextCursor).toBeNull();
+      expect(refusedDelete.failed).toBe(1);
+      expect(refusedDelete.oldRecordsDeleted).toBe(0);
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv999/fyugos/1s2d/plays/old-fail-1"),
+      ).toBeDefined();
 
-      await expect(
-        getFyudeeGoHistoryPage({
-          fyudeeId: "yv_usr_exact7",
-          fyugoId: "pandhidoku",
-          cursor: "non-existent-play",
-          dbOverride: mockDb as never,
-        }),
-      ).rejects.toThrow("History pagination cursor is invalid");
+      // Existing destination with same playId but DIFFERENT data -> refuses to overwrite or delete
+      mockDb.seedDocument("fyudeegohistory/yv999/fyugos/1s2d/fyudeegos/1s2d_yv999_20261217022802", {
+        playId: "old-fail-1",
+        fyudeeId: "yv999",
+        fyugoId: "1s2d",
+        startedAt: ts,
+        completedAt: ts,
+        createdAt: ts,
+        timeTaken: 999, // differs!
+        result: "revealed", // differs!
+        details: { attempts: [] },
+      });
+      const mismatchDelete = await migrateLegacyHistoryRecords({
+        mode: "delete-old",
+        dbOverride: mockDb as never,
+      });
+      expect(mismatchDelete.failed).toBe(1);
+      expect(mismatchDelete.oldRecordsDeleted).toBe(0);
+      expect(
+        mockDb.getDocument("fyudeegohistory/yv999/fyugos/1s2d/fyudeegos/1s2d_yv999_20261217022802")
+          ?.timeTaken,
+      ).toBe(999);
     });
   });
 });

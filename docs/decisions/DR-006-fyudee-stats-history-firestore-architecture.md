@@ -16,19 +16,21 @@ FYUni V1 introduced optional **Yet Vast Auth** authentication (`Fyudee`, canonic
 
 2. **Two Independent Root Collections:**
    - **Aggregated Statistics (`fyudeegostats/{fyudeeId}/fyugos/{fyugoId}`):** Stores one current aggregate document per Fyudee per Fyugo with common fields (`totalPlays`, `completedPlays`, optional `wins`/`losses`, `totalTimeTaken`, `averageTimeTaken`, timestamps) and a flexible `gameStats` object tailored to each game's real mechanics (avoiding fabricated scores or meaningless zero values).
-   - **Immutable Play History (`fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/plays/{playId}`):** Stores one immutable document per completed/ended round using a server-generated UUID `playId`, bounded per-play arrays, and game-specific `details`.
+   - **Immutable Play History (`fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos/{historyDocumentId}`):** Stores one immutable document per completed/ended round using deterministic, collision-safe document IDs `{fyugoId}_{fyudeeId}_{YYYYMMDDHHmmss}` (UTC, appending a short deterministic suffix only on same-second collisions), server-generated `playId` for idempotent deduplication, bounded per-play arrays, and game-specific `details`.
 
 3. **Server-Issued Play Tokens & Atomic Transactions:**
    - `POST /api/fyugos/[fyugoId]/plays/start` issues a server-signed HS256 `playToken` binding `playId`, `fyudeeId`, `fyugoId`, and `startedAt` to the authenticated session.
    - `POST /api/fyugos/[fyugoId]/plays/complete` verifies the session, CSRF/Origin, `playToken` ownership, and game-rule consistency, then runs a single Firestore transaction (`db.runTransaction`) that reads both documents first, exits idempotently (`duplicate: true`) if `playId` already exists, and otherwise writes the immutable history record and updates aggregate statistics incrementally.
 
 4. **Cursor Pagination & View Separation:**
-   - `GET /api/fyugos/[fyugoId]/history` enforces `orderBy("completedAt", "desc")`, secondary `orderBy("playId", "desc")`, `limit(7)`, and `startAfter(lastDocumentSnapshot)` (composite index recorded in `firestore.indexes.json`).
-   - `FyugoTitleRow` places **Info** on the left, title in the center, and **Stats** on the right. Opening Stats replaces the gameplay view without resetting active game state; History loads lazily below Stats only when requested.
+   - `GET /api/fyugos/[fyugoId]/history` enforces `orderBy("completedAt", "desc")`, secondary `orderBy("playId", "desc")`, `limit(7)`, and `startAfter(lastDocumentSnapshot)` on `fyudeegos` (composite index recorded in `firestore.indexes.json` and `firebase.json`).
+   - `FyugoTitleRow` places **Info** on the left, title in the center, and **Stats** on the right. Opening Stats replaces the gameplay view without resetting active game state; **FyudeeGo History** loads lazily below Stats only when requested.
 
 ## Consequences
 
 - Statistics load in `O(1)` single-document reads without scanning history.
-- Retries of completed rounds cannot double-count statistics or duplicate history records.
+- Retries of completed rounds cannot double-count statistics or duplicate history records (checked by `playId` inside the transaction).
+- Missing composite index errors (`FAILED_PRECONDITION` / code `9`) are logged safely and returned as HTTP `500` (`missing_index`) instead of generic `503`.
+- Legacy records under `plays` are migrated safely in explicit stages (`--dry-run`, `--apply`, `--verify`, `--delete-old --confirm-delete`) via `scripts/migrate-fyudee-history.mjs`.
 - Because `1s2d` and `Pandhidoku` generate secrets/puzzles client-side in V1, server validation verifies identity ownership and rule consistency rather than anti-cheat secret secrecy.
-- Live Cloud Firestore persistence awaits completion of Firestore database provisioning in `fyuniverse-ff341` and setting `FIREBASE_*` secrets in deployment environments.
+- Production Firestore index deployment (`firebase deploy --only firestore:indexes`) and migration execution against `fyuniverse-ff341` must be run by an authenticated Firebase operator.
