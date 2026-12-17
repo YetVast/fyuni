@@ -5,8 +5,10 @@ import { usePlayerAuth } from "@/components/auth/PlayerAuthProvider";
 import {
   FYUDEE_HISTORY_PAGE_SIZE,
   type FyudeeGoHistoryDto,
+  type FyudeeGoHistorySummaryDto,
   type FyudeeGoStatsDto,
   type FyudeeHistoryApiResponse,
+  type FyudeeHistoryDetailApiResponse,
   type FyudeeStatsApiErrorResponse,
   type FyudeeStatsApiResponse,
   type PlayableFyugoId,
@@ -16,6 +18,7 @@ import {
 
 export type FyugoViewMode = "game" | "stats" | "history";
 export type AsyncLoadStatus = "idle" | "loading" | "ready" | "error";
+export type HistoryDetailViewState = "list" | "loading-detail" | "detail" | "error";
 
 export type PlayRecordingState =
   | { status: "idle" }
@@ -33,12 +36,19 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
   const [statsError, setStatsError] = React.useState<string | null>(null);
 
   const [historyStatus, setHistoryStatus] = React.useState<AsyncLoadStatus>("idle");
-  const [historyItems, setHistoryItems] = React.useState<FyudeeGoHistoryDto[]>([]);
+  const [historyItems, setHistoryItems] = React.useState<FyudeeGoHistorySummaryDto[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMoreHistory, setHasMoreHistory] = React.useState(false);
   const [isLoadingMoreHistory, setIsLoadingMoreHistory] = React.useState(false);
   const [historyError, setHistoryError] = React.useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = React.useState<string | null>(null);
+
+  const [historyDetailViewState, setHistoryDetailViewState] =
+    React.useState<HistoryDetailViewState>("list");
+  const [selectedHistoryId, setSelectedHistoryId] = React.useState<string | null>(null);
+  const [selectedHistoryDetail, setSelectedHistoryDetail] =
+    React.useState<FyudeeGoHistoryDto | null>(null);
+  const [historyDetailError, setHistoryDetailError] = React.useState<string | null>(null);
 
   const [recordingState, setRecordingState] = React.useState<PlayRecordingState>({
     status: "idle",
@@ -59,6 +69,10 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     setIsLoadingMoreHistory(false);
     setHistoryError(null);
     setLoadMoreError(null);
+    setHistoryDetailViewState("list");
+    setSelectedHistoryId(null);
+    setSelectedHistoryDetail(null);
+    setHistoryDetailError(null);
     setRecordingState({ status: "idle" });
   }
 
@@ -68,6 +82,10 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
   const submittedRoundsRef = React.useRef<Set<string>>(new Set());
   const historyNeedsRefreshRef = React.useRef(false);
   const activeFyudeeIdRef = React.useRef<string | null>(activeFyudeeId);
+  const historyDetailCacheRef = React.useRef<Map<string, FyudeeGoHistoryDto>>(new Map());
+  const activeDetailRequestSeqRef = React.useRef(0);
+  const activeSelectedHistoryIdRef = React.useRef<string | null>(null);
+  const activeDetailStatusRef = React.useRef<HistoryDetailViewState>("list");
 
   // Sync ref and clear per-round caches whenever the signed-in Fyudee changes or signs out.
   React.useEffect(() => {
@@ -75,6 +93,10 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     playSessionsRef.current.clear();
     submittedRoundsRef.current.clear();
     historyNeedsRefreshRef.current = false;
+    historyDetailCacheRef.current.clear();
+    activeDetailRequestSeqRef.current += 1;
+    activeSelectedHistoryIdRef.current = null;
+    activeDetailStatusRef.current = "list";
   }, [activeFyudeeId, fyugoId]);
 
   const startRoundSession = React.useCallback(
@@ -283,6 +305,7 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
       }
 
       const payload = (await response.json()) as FyudeeHistoryApiResponse;
+      historyDetailCacheRef.current.clear();
       setHistoryItems(payload.items);
       setNextCursor(payload.nextCursor);
       setHasMoreHistory(payload.hasMore);
@@ -335,8 +358,10 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
 
       const payload = (await response.json()) as FyudeeHistoryApiResponse;
       setHistoryItems((prev) => {
-        const seenIds = new Set(prev.map((item) => item.playId));
-        const freshItems = payload.items.filter((item) => !seenIds.has(item.playId));
+        const seenIds = new Set(prev.map((item) => item.historyId || item.playId));
+        const freshItems = payload.items.filter(
+          (item) => !seenIds.has(item.historyId || item.playId),
+        );
         return [...prev, ...freshItems];
       });
       setNextCursor(payload.nextCursor);
@@ -352,30 +377,159 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     }
   }, [activeFyudeeId, fyugoId, isLoadingMoreHistory, nextCursor]);
 
+  const resetHistoryDetail = React.useCallback(() => {
+    activeDetailRequestSeqRef.current += 1;
+    activeSelectedHistoryIdRef.current = null;
+    activeDetailStatusRef.current = "list";
+    setHistoryDetailViewState("list");
+    setSelectedHistoryId(null);
+    setSelectedHistoryDetail(null);
+    setHistoryDetailError(null);
+  }, []);
+
+  const fetchHistoryDetail = React.useCallback(
+    async (historyId: string, options: { forceRefresh?: boolean } = {}) => {
+      if (!activeFyudeeId || !historyId.trim()) {
+        return;
+      }
+
+      const normalizedId = historyId.trim();
+
+      if (
+        !options.forceRefresh &&
+        activeSelectedHistoryIdRef.current === normalizedId &&
+        (activeDetailStatusRef.current === "loading-detail" ||
+          (activeDetailStatusRef.current === "detail" &&
+            selectedHistoryDetail?.historyId === normalizedId))
+      ) {
+        return;
+      }
+
+      if (!options.forceRefresh) {
+        const cached = historyDetailCacheRef.current.get(normalizedId);
+        if (cached) {
+          activeDetailRequestSeqRef.current += 1;
+          activeSelectedHistoryIdRef.current = normalizedId;
+          activeDetailStatusRef.current = "detail";
+          setSelectedHistoryId(normalizedId);
+          setSelectedHistoryDetail(cached);
+          setHistoryDetailError(null);
+          setHistoryDetailViewState("detail");
+          return;
+        }
+      }
+
+      activeDetailRequestSeqRef.current += 1;
+      const requestSeq = activeDetailRequestSeqRef.current;
+      activeSelectedHistoryIdRef.current = normalizedId;
+      activeDetailStatusRef.current = "loading-detail";
+      const capturedUserId = activeFyudeeId;
+
+      setSelectedHistoryId(normalizedId);
+      setHistoryDetailViewState("loading-detail");
+      setHistoryDetailError(null);
+      setSelectedHistoryDetail(null);
+
+      try {
+        const response = await fetch(
+          `/api/fyugos/${fyugoId}/history/${encodeURIComponent(normalizedId)}`,
+          {
+            method: "GET",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+          },
+        );
+
+        if (
+          activeFyudeeIdRef.current !== capturedUserId ||
+          activeDetailRequestSeqRef.current !== requestSeq
+        ) {
+          return;
+        }
+
+        if (!response.ok) {
+          let message = "Unable to load this historical game.";
+          try {
+            const errPayload = (await response.json()) as FyudeeStatsApiErrorResponse;
+            if (errPayload.message) {
+              message = errPayload.message;
+            }
+          } catch {
+            // Keep default safe message
+          }
+          activeDetailStatusRef.current = "error";
+          setHistoryDetailViewState("error");
+          setHistoryDetailError(message);
+          return;
+        }
+
+        const payload = (await response.json()) as FyudeeHistoryDetailApiResponse;
+        historyDetailCacheRef.current.set(normalizedId, payload.item);
+        activeDetailStatusRef.current = "detail";
+        setSelectedHistoryDetail(payload.item);
+        setHistoryDetailError(null);
+        setHistoryDetailViewState("detail");
+      } catch {
+        if (
+          activeFyudeeIdRef.current === capturedUserId &&
+          activeDetailRequestSeqRef.current === requestSeq
+        ) {
+          activeDetailStatusRef.current = "error";
+          setHistoryDetailViewState("error");
+          setHistoryDetailError("Unable to reach the history detail service. Please retry.");
+        }
+      }
+    },
+    [activeFyudeeId, fyugoId, selectedHistoryDetail?.historyId],
+  );
+
+  const selectHistoryItem = React.useCallback(
+    (historyId: string) => {
+      void fetchHistoryDetail(historyId);
+    },
+    [fetchHistoryDetail],
+  );
+
+  const retryHistoryDetail = React.useCallback(() => {
+    if (!selectedHistoryId) {
+      return;
+    }
+    void fetchHistoryDetail(selectedHistoryId, { forceRefresh: true });
+  }, [fetchHistoryDetail, selectedHistoryId]);
+
+  const backToHistory = React.useCallback(() => {
+    resetHistoryDetail();
+  }, [resetHistoryDetail]);
+
   const openStats = React.useCallback(() => {
+    resetHistoryDetail();
     setView("stats");
     if (activeFyudeeId && statsStatus !== "loading") {
       void fetchStats();
     }
-  }, [activeFyudeeId, fetchStats, statsStatus]);
+  }, [activeFyudeeId, fetchStats, resetHistoryDetail, statsStatus]);
 
   const openGame = React.useCallback(() => {
+    resetHistoryDetail();
     setView("game");
-  }, []);
+  }, [resetHistoryDetail]);
 
   const toggleStats = React.useCallback(() => {
     setView((prev) => {
       if (prev === "game") {
+        resetHistoryDetail();
         if (activeFyudeeId && statsStatus !== "loading") {
           void fetchStats();
         }
         return "stats";
       }
+      resetHistoryDetail();
       return "game";
     });
-  }, [activeFyudeeId, fetchStats, statsStatus]);
+  }, [activeFyudeeId, fetchStats, resetHistoryDetail, statsStatus]);
 
   const openHistory = React.useCallback(() => {
+    resetHistoryDetail();
     setView("history");
     if (
       activeFyudeeId &&
@@ -384,11 +538,12 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     ) {
       void loadInitialHistory();
     }
-  }, [activeFyudeeId, historyStatus, loadInitialHistory]);
+  }, [activeFyudeeId, historyStatus, loadInitialHistory, resetHistoryDetail]);
 
   const closeHistory = React.useCallback(() => {
+    resetHistoryDetail();
     setView("stats");
-  }, []);
+  }, [resetHistoryDetail]);
 
   return {
     authMode,
@@ -404,6 +559,10 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     isLoadingMoreHistory,
     historyError,
     loadMoreError,
+    historyDetailViewState,
+    selectedHistoryId,
+    selectedHistoryDetail,
+    historyDetailError,
     recordingState,
     startRoundSession,
     submitCompletedRound,
@@ -412,6 +571,9 @@ export function useFyugoPlayPersistence(fyugoId: PlayableFyugoId) {
     toggleStats,
     openHistory,
     closeHistory,
+    selectHistoryItem,
+    backToHistory,
+    retryHistoryDetail,
     retryStats: fetchStats,
     loadMoreHistory,
     retryHistory: loadInitialHistory,

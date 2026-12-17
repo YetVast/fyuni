@@ -16,11 +16,15 @@ import { useFyugoExitGuard } from "@/components/fyugos/FyugoExitGuard";
 import { FyugoTitleRow } from "@/components/fyugos/FyugoTitleRow";
 import { FyugoStatsPanel } from "@/components/fyugos/stats/FyugoStatsPanel";
 import { PlayRecordingBadge } from "@/components/fyugos/stats/PlayRecordingBadge";
-import { useFyugoPlayPersistence } from "@/components/fyugos/stats/useFyugoPlayPersistence";
+import {
+  useFyugoPlayPersistence,
+  type PlayRecordingState,
+} from "@/components/fyugos/stats/useFyugoPlayPersistence";
 import { MarkGlyph } from "@/components/fyugos/ultimate-tic-tac-toe/MarkGlyph";
 import { UltimateBoard } from "@/components/fyugos/ultimate-tic-tac-toe/UltimateBoard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { adaptUltimateHistoryRecord } from "@/lib/fyudee-stats/history-adapters";
 import { chooseComputerMove } from "@/lib/fyugos/ultimate-tic-tac-toe/ai";
 import {
   POSITION_LABELS,
@@ -36,6 +40,7 @@ import type {
 } from "@/lib/fyugos/ultimate-tic-tac-toe/types";
 import { establishIzuzuSession } from "@/lib/guest-session";
 import { cn } from "@/lib/utils";
+import type { PlayerAuthMode } from "@/types/auth";
 
 const MODE_OPTIONS: ReadonlyArray<{
   id: UltimateGameMode;
@@ -184,6 +189,282 @@ function getModeLabel(mode: UltimateGameMode): string {
   return mode === "one-fyudee" ? "1 Fyudee" : "2 Fyudees";
 }
 
+function formatDurationSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.round(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+interface UltimateMatchViewProps {
+  readOnly?: boolean;
+  matchState: UltimateMatchState;
+  playerNames: FyudeeNames;
+  selectValue: UltimateGameMode;
+  aiThinking?: boolean;
+  pendingConfirmation?: PendingConfirmation | null;
+  timeTaken?: number;
+  hasCellLevelBoard?: boolean;
+  authMode?: PlayerAuthMode;
+  recordingState?: PlayRecordingState;
+  onModeSelectChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  onRestartRequest?: () => void;
+  onConfirmPending?: () => void;
+  onCancelPending?: () => void;
+  onNewMatch?: () => void;
+  onSelectCell?: (move: UltimateMove) => void;
+}
+
+function UltimateMatchView({
+  readOnly = false,
+  matchState,
+  playerNames,
+  selectValue,
+  aiThinking = false,
+  pendingConfirmation = null,
+  timeTaken,
+  hasCellLevelBoard = true,
+  authMode,
+  recordingState,
+  onModeSelectChange,
+  onRestartRequest,
+  onConfirmPending,
+  onCancelPending,
+  onNewMatch,
+  onSelectCell,
+}: UltimateMatchViewProps) {
+  const { mode, currentPlayer, forcedBoardIndex, status, winner } = matchState;
+  const currentPlayerLabel = getPlayerIdentity(mode, currentPlayer, playerNames);
+  const destinationText =
+    forcedBoardIndex !== null
+      ? `Play in ${POSITION_LABELS[forcedBoardIndex]} board`
+      : "Free choice: play in any open board";
+
+  return (
+    <div
+      data-testid={readOnly ? "uttt-historical-view" : "uttt-gameplay-view"}
+      data-readonly={readOnly ? "true" : undefined}
+      className="space-y-4 sm:space-y-5"
+    >
+      {/* Compact controls bar */}
+      <div className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2.5">
+        <select
+          aria-label="Playing mode"
+          disabled={readOnly}
+          value={selectValue}
+          onChange={readOnly ? undefined : onModeSelectChange}
+          className="h-9 min-w-0 flex-1 rounded-[var(--radius)] border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-75 sm:max-w-xs"
+        >
+          {MODE_OPTIONS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.selectLabel}
+            </option>
+          ))}
+        </select>
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={readOnly}
+          onClick={readOnly ? undefined : onRestartRequest}
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Restart</span>
+        </Button>
+      </div>
+
+      {/* Confirmation dialog when discarding an active match */}
+      {!readOnly && pendingConfirmation ? (
+        <div
+          role="alertdialog"
+          aria-labelledby="uttt-confirm-heading"
+          className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <div>
+              <p id="uttt-confirm-heading" className="text-xs font-semibold text-foreground">
+                {pendingConfirmation.type === "change-mode"
+                  ? `Switch to ${getModeLabel(pendingConfirmation.targetMode)}?`
+                  : "Restart current match?"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Discard current board progress and start a fresh match?
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="primary" size="sm" onClick={onConfirmPending}>
+              Confirm
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onCancelPending}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Player identities, current turn indicator & gameplay instructions */}
+      <div className="mx-auto w-full max-w-[34rem] space-y-2.5 rounded-[var(--radius)] border border-border bg-card p-3 sm:p-3.5">
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          {(["X", "O"] as const).map((mark) => {
+            const isTurn = !readOnly && status === "playing" && currentPlayer === mark;
+            const identity = readOnly
+              ? playerNames[mark]
+              : getPlayerIdentity(mode, mark, playerNames);
+            return (
+              <div
+                key={mark}
+                data-player-card={mark}
+                data-active-turn={isTurn ? "true" : "false"}
+                className={cn(
+                  "flex items-center gap-2 rounded-[var(--radius)] border px-2.5 py-2 transition-colors duration-150",
+                  isTurn
+                    ? "border-primary bg-secondary/65 text-foreground"
+                    : "border-border/70 bg-background/60 text-muted-foreground",
+                )}
+              >
+                <MarkGlyph mark={mark} className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{identity}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground">Fyudee {mark}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {readOnly ? (
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/60 pt-2 font-mono text-[11px] text-muted-foreground">
+            <span>{matchState.moveCount} moves</span>
+            {timeTaken !== undefined ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Time: {formatDurationSeconds(timeTaken)}</span>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!readOnly && status === "playing" ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="uttt-turn-indicator"
+            className="flex items-center justify-center gap-2 border-t border-border/60 pt-2 text-xs font-medium text-foreground"
+          >
+            {aiThinking ? (
+              <>
+                <Loader2
+                  className="h-3.5 w-3.5 text-primary motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Computer (Second Fyudee) is thinking — Fyudee O&apos;s Turn</span>
+              </>
+            ) : (
+              <>
+                <MarkGlyph mark={currentPlayer} className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {currentPlayerLabel} — Fyudee {currentPlayer}&apos;s Turn
+                </span>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {!readOnly && status === "playing" && !aiThinking ? (
+          <p
+            data-testid="uttt-destination-instruction"
+            className="text-center font-mono text-[11px] text-muted-foreground"
+          >
+            {destinationText}
+          </p>
+        ) : null}
+      </div>
+
+      {/* End-of-match outcome banner */}
+      {status === "won" && winner ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-success bg-secondary/50 p-4 text-center"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+            <span className="text-base font-semibold text-foreground">Match Won!</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-foreground">
+            <span>
+              Winner:{" "}
+              {readOnly ? playerNames[winner] : getPlayerIdentity(mode, winner, playerNames)}
+            </span>
+            <Badge tone="success" className="font-mono">
+              Fyudee {winner}
+            </Badge>
+          </div>
+          {!readOnly && authMode && recordingState ? (
+            <PlayRecordingBadge authMode={authMode} recordingState={recordingState} />
+          ) : null}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={readOnly}
+            onClick={readOnly ? undefined : onNewMatch}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New Match</span>
+          </Button>
+        </div>
+      ) : null}
+
+      {status === "draw" ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 p-4 text-center"
+        >
+          <div className="flex items-center gap-2">
+            <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <span className="text-base font-semibold text-foreground">Match Draw!</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            All nine micro boards finished with no winning macro line.
+          </p>
+          {!readOnly && authMode && recordingState ? (
+            <PlayRecordingBadge authMode={authMode} recordingState={recordingState} />
+          ) : null}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={readOnly}
+            onClick={readOnly ? undefined : onNewMatch}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New Match</span>
+          </Button>
+        </div>
+      ) : null}
+
+      {readOnly && !hasCellLevelBoard ? (
+        <p className="mx-auto max-w-[34rem] text-center font-mono text-[11px] text-muted-foreground">
+          Final micro-board outcomes restored from v1.0.0 match summary.
+        </p>
+      ) : null}
+
+      {/* Main 3x3 macro board */}
+      <UltimateBoard
+        state={matchState}
+        aiThinking={readOnly ? false : aiThinking}
+        interactionLocked={readOnly || pendingConfirmation !== null}
+        onSelectCell={readOnly || !onSelectCell ? () => {} : onSelectCell}
+      />
+    </div>
+  );
+}
+
 export interface UltimateTicTacToeConsoleProps {
   aiDelayMs?: number;
   initialMatchState?: UltimateMatchState;
@@ -267,6 +548,7 @@ export function UltimateTicTacToeConsole({
       moveCount: matchState.moveCount,
       boards: matchState.boards,
       playerNames: resolvedNames,
+      lastMove: matchState.lastMove,
     });
   }, [authMode, hasStarted, matchState, playerNames, roundKey, submitCompletedRound]);
 
@@ -456,12 +738,31 @@ export function UltimateTicTacToeConsole({
         isLoadingMoreHistory={persistence.isLoadingMoreHistory}
         historyError={persistence.historyError}
         loadMoreError={persistence.loadMoreError}
+        historyDetailViewState={persistence.historyDetailViewState}
+        selectedHistoryDetail={persistence.selectedHistoryDetail}
+        historyDetailError={persistence.historyDetailError}
+        renderHistoryDetail={(record) => {
+          const model = adaptUltimateHistoryRecord(record);
+          return (
+            <UltimateMatchView
+              readOnly
+              matchState={model.matchState}
+              playerNames={model.playerNames}
+              selectValue={model.matchState.mode}
+              timeTaken={model.timeTaken}
+              hasCellLevelBoard={model.hasCellLevelBoard}
+            />
+          );
+        }}
         onBackToGame={persistence.openGame}
         onRetryStats={persistence.retryStats}
         onOpenHistory={persistence.openHistory}
         onCloseHistory={persistence.closeHistory}
         onLoadMoreHistory={persistence.loadMoreHistory}
         onRetryHistory={persistence.retryHistory}
+        onSelectHistoryItem={persistence.selectHistoryItem}
+        onBackToHistory={persistence.backToHistory}
+        onRetryHistoryDetail={persistence.retryHistoryDetail}
         onSignIn={() => persistence.signIn()}
       />
     ) : null;
@@ -652,205 +953,29 @@ export function UltimateTicTacToeConsole({
     );
   }
 
-  const { mode, currentPlayer, forcedBoardIndex, status, winner } = matchState;
   const selectValue =
-    pendingConfirmation?.type === "change-mode" ? pendingConfirmation.targetMode : mode;
-  const currentPlayerLabel = getPlayerIdentity(mode, currentPlayer, playerNames);
-  const destinationText =
-    forcedBoardIndex !== null
-      ? `Play in ${POSITION_LABELS[forcedBoardIndex]} board`
-      : "Free choice: play in any open board";
+    pendingConfirmation?.type === "change-mode" ? pendingConfirmation.targetMode : matchState.mode;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-3 py-6 sm:space-y-5 sm:px-6 sm:py-10">
       {titleRow}
 
       {statsPanel ?? (
-        <div data-testid="uttt-gameplay-view" className="space-y-4 sm:space-y-5">
-          {/* Compact controls bar */}
-          <div className="mx-auto flex w-full max-w-[34rem] flex-wrap items-center justify-between gap-2.5">
-            <select
-              aria-label="Playing mode"
-              value={selectValue}
-              onChange={handleModeSelectChange}
-              className="h-9 min-w-0 flex-1 rounded-[var(--radius)] border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:max-w-xs"
-            >
-              {MODE_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.selectLabel}
-                </option>
-              ))}
-            </select>
-
-            <Button type="button" variant="secondary" size="sm" onClick={handleRestartRequest}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Restart</span>
-            </Button>
-          </div>
-
-          {/* Confirmation dialog when discarding an active match */}
-          {pendingConfirmation ? (
-            <div
-              role="alertdialog"
-              aria-labelledby="uttt-confirm-heading"
-              className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p id="uttt-confirm-heading" className="text-xs font-semibold text-foreground">
-                    {pendingConfirmation.type === "change-mode"
-                      ? `Switch to ${getModeLabel(pendingConfirmation.targetMode)}?`
-                      : "Restart current match?"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Discard current board progress and start a fresh match?
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="primary" size="sm" onClick={handleConfirmPending}>
-                  Confirm
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPendingConfirmation(null)}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Player identities, current turn indicator & gameplay instructions */}
-          <div className="mx-auto w-full max-w-[34rem] space-y-2.5 rounded-[var(--radius)] border border-border bg-card p-3 sm:p-3.5">
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              {(["X", "O"] as const).map((mark) => {
-                const isTurn = status === "playing" && currentPlayer === mark;
-                const identity = getPlayerIdentity(mode, mark, playerNames);
-                return (
-                  <div
-                    key={mark}
-                    data-player-card={mark}
-                    data-active-turn={isTurn ? "true" : "false"}
-                    className={cn(
-                      "flex items-center gap-2 rounded-[var(--radius)] border px-2.5 py-2 transition-colors duration-150",
-                      isTurn
-                        ? "border-primary bg-secondary/65 text-foreground"
-                        : "border-border/70 bg-background/60 text-muted-foreground",
-                    )}
-                  >
-                    <MarkGlyph mark={mark} className="h-4 w-4 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-foreground">{identity}</p>
-                      <p className="font-mono text-[10px] text-muted-foreground">Fyudee {mark}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {status === "playing" ? (
-              <div
-                role="status"
-                aria-live="polite"
-                data-testid="uttt-turn-indicator"
-                className="flex items-center justify-center gap-2 border-t border-border/60 pt-2 text-xs font-medium text-foreground"
-              >
-                {aiThinking ? (
-                  <>
-                    <Loader2
-                      className="h-3.5 w-3.5 text-primary motion-safe:animate-spin"
-                      aria-hidden="true"
-                    />
-                    <span>Computer (Second Fyudee) is thinking — Fyudee O&apos;s Turn</span>
-                  </>
-                ) : (
-                  <>
-                    <MarkGlyph mark={currentPlayer} className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {currentPlayerLabel} — Fyudee {currentPlayer}&apos;s Turn
-                    </span>
-                  </>
-                )}
-              </div>
-            ) : null}
-
-            {status === "playing" && !aiThinking ? (
-              <p
-                data-testid="uttt-destination-instruction"
-                className="text-center font-mono text-[11px] text-muted-foreground"
-              >
-                {destinationText}
-              </p>
-            ) : null}
-          </div>
-
-          {/* End-of-match outcome banner */}
-          {status === "won" && winner ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-success bg-secondary/50 p-4 text-center"
-            >
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-                <span className="text-base font-semibold text-foreground">Match Won!</span>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-foreground">
-                <span>Winner: {getPlayerIdentity(mode, winner, playerNames)}</span>
-                <Badge tone="success" className="font-mono">
-                  Fyudee {winner}
-                </Badge>
-              </div>
-              <PlayRecordingBadge
-                authMode={persistence.authMode}
-                recordingState={persistence.recordingState}
-              />
-              <Button type="button" variant="primary" size="sm" onClick={handleNewMatch}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>New Match</span>
-              </Button>
-            </div>
-          ) : null}
-
-          {status === "draw" ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 p-4 text-center"
-            >
-              <div className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <span className="text-base font-semibold text-foreground">Match Draw!</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                All nine micro boards finished with no winning macro line.
-              </p>
-              <PlayRecordingBadge
-                authMode={persistence.authMode}
-                recordingState={persistence.recordingState}
-              />
-              <Button type="button" variant="primary" size="sm" onClick={handleNewMatch}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>New Match</span>
-              </Button>
-            </div>
-          ) : null}
-
-          {/* Main 3x3 macro board */}
-          <UltimateBoard
-            state={matchState}
-            aiThinking={aiThinking}
-            interactionLocked={pendingConfirmation !== null}
-            onSelectCell={handleSelectCell}
-          />
-        </div>
+        <UltimateMatchView
+          matchState={matchState}
+          playerNames={playerNames}
+          selectValue={selectValue}
+          aiThinking={aiThinking}
+          pendingConfirmation={pendingConfirmation}
+          authMode={persistence.authMode}
+          recordingState={persistence.recordingState}
+          onModeSelectChange={handleModeSelectChange}
+          onRestartRequest={handleRestartRequest}
+          onConfirmPending={handleConfirmPending}
+          onCancelPending={() => setPendingConfirmation(null)}
+          onNewMatch={handleNewMatch}
+          onSelectCell={handleSelectCell}
+        />
       )}
 
       {namesModal}

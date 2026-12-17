@@ -158,6 +158,16 @@ function validateUltimateSubmission(
     };
   }
 
+  if (data.lastMove) {
+    const cellOwner = data.boards[data.lastMove.boardIndex]?.[data.lastMove.cellIndex];
+    if (cellOwner !== data.lastMove.player) {
+      return {
+        ok: false,
+        message: "Ultimate Tic-Tac-Toe lastMove does not match board state.",
+      };
+    }
+  }
+
   let microBoardsWonX = 0;
   let microBoardsWonO = 0;
   let microBoardsDrawn = 0;
@@ -195,6 +205,8 @@ function validateUltimateSubmission(
           macroResult.winningMacroLine[2],
         ]
       : null,
+    boardCells: data.boards.flat(),
+    ...(data.lastMove !== undefined ? { lastMove: data.lastMove } : {}),
   };
 
   return {
@@ -298,6 +310,7 @@ function validatePandhidokuSubmission(rawData: unknown): PlayValidationResult {
     puzzleSeed: data.puzzleSeed,
     placedCount: data.placements.length,
     placements: data.placements,
+    regionCells: data.regions.flat(),
   };
 
   return {

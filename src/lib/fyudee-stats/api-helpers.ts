@@ -96,6 +96,8 @@ export function mapFirestoreErrorToResponse(
     let errorKey = "service_unavailable";
     if (error.code === "invalid_cursor") {
       errorKey = "invalid_cursor";
+    } else if (error.code === "invalid_history_id") {
+      errorKey = "invalid_history_id";
     } else if (error.code === "missing_index") {
       errorKey = "missing_index";
     } else if (error.code === "unexpected_error") {

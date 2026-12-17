@@ -17,7 +17,9 @@ import type { ValidatedCompletedPlay } from "@/lib/fyudee-stats/validation";
 import {
   FYUDEE_HISTORY_PAGE_SIZE,
   type FyudeeGoHistoryDto,
+  type FyudeeGoHistorySummaryDto,
   type FyudeeGoStatsDto,
+  type FyugoHistorySummaryDetailsPayload,
   type PlayableFyugoId,
 } from "@/types/fyudee-stats";
 
@@ -105,6 +107,123 @@ export function serializeHistoryDocument(
   };
 }
 
+const COMMON_HISTORY_SUMMARY_FIELDS = [
+  "playId",
+  "fyudeeId",
+  "fyugoId",
+  "startedAt",
+  "completedAt",
+  "timeTaken",
+  "result",
+  "gameVersion",
+  "createdAt",
+] as const;
+
+export const HISTORY_SUMMARY_FIELD_PATHS: Record<PlayableFyugoId, readonly string[]> = {
+  "1s2d": [
+    ...COMMON_HISTORY_SUMMARY_FIELDS,
+    "details.difficultyId",
+    "details.difficultyName",
+    "details.codeLength",
+    "details.attemptCount",
+    "details.crackedAttemptNumber",
+  ],
+  "ultimate-tic-tac-toe": [
+    ...COMMON_HISTORY_SUMMARY_FIELDS,
+    "details.mode",
+    "details.winner",
+    "details.moveCount",
+    "details.playerNames",
+    "details.microBoardsWonX",
+    "details.microBoardsWonO",
+    "details.microBoardsDrawn",
+    "details.winningMacroLine",
+  ],
+  pandhidoku: [
+    ...COMMON_HISTORY_SUMMARY_FIELDS,
+    "details.mode",
+    "details.size",
+    "details.level",
+    "details.tierLabel",
+    "details.tailMode",
+    "details.placedCount",
+  ],
+};
+
+function pickSummaryFields(
+  source: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  const projected: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (source[key] !== undefined) {
+      projected[key] = source[key];
+    }
+  }
+  return projected;
+}
+
+/**
+ * Projects a stored history document into a lightweight Stage 1 summary DTO,
+ * omitting large attempt trails, board grids, region arrays, and placements.
+ */
+export function serializeHistorySummaryDocument(
+  raw: StoredHistoryDocument<unknown>,
+  historyId: string,
+  fyugoId: PlayableFyugoId,
+): FyudeeGoHistorySummaryDto {
+  const rawDetails = (raw.details ?? {}) as Record<string, unknown>;
+  let summaryDetails: FyugoHistorySummaryDetailsPayload;
+
+  switch (fyugoId) {
+    case "1s2d":
+      summaryDetails = pickSummaryFields(rawDetails, [
+        "difficultyId",
+        "difficultyName",
+        "codeLength",
+        "attemptCount",
+        "crackedAttemptNumber",
+      ]);
+      break;
+    case "ultimate-tic-tac-toe":
+      summaryDetails = pickSummaryFields(rawDetails, [
+        "mode",
+        "winner",
+        "moveCount",
+        "playerNames",
+        "microBoardsWonX",
+        "microBoardsWonO",
+        "microBoardsDrawn",
+        "winningMacroLine",
+      ]);
+      break;
+    case "pandhidoku":
+      summaryDetails = pickSummaryFields(rawDetails, [
+        "mode",
+        "size",
+        "level",
+        "tierLabel",
+        "tailMode",
+        "placedCount",
+      ]);
+      break;
+  }
+
+  return {
+    historyId,
+    playId: raw.playId,
+    fyudeeId: raw.fyudeeId,
+    fyugoId: raw.fyugoId ?? fyugoId,
+    startedAt: toIsoString(raw.startedAt),
+    completedAt: toIsoString(raw.completedAt),
+    ...(raw.timeTaken !== undefined ? { timeTaken: raw.timeTaken } : {}),
+    ...(raw.result !== undefined ? { result: raw.result } : {}),
+    ...(raw.gameVersion !== undefined ? { gameVersion: raw.gameVersion } : {}),
+    createdAt: toIsoString(raw.createdAt),
+    details: summaryDetails,
+  };
+}
+
 export function getFyudeeStatsDocRef(
   db: Firestore,
   fyudeeId: string,
@@ -163,9 +282,9 @@ export async function getFyudeeGoStats(
 }
 
 /**
- * Fetches one page (maximum 7 records) of the authenticated Fyudee's history
+ * Fetches one page (maximum 7 lightweight summary records) of the authenticated Fyudee's history
  * from `fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos`
- * using Firestore cursor pagination (`startAfter(lastDocSnapshot)`).
+ * using Firestore field projection (`select`) and cursor pagination (`startAfter(lastDocSnapshot)`).
  */
 export async function getFyudeeGoHistoryPage(params: {
   fyudeeId: string;
@@ -174,7 +293,7 @@ export async function getFyudeeGoHistoryPage(params: {
   limit?: number;
   dbOverride?: Firestore;
 }): Promise<{
-  items: FyudeeGoHistoryDto[];
+  items: FyudeeGoHistorySummaryDto[];
   nextCursor: string | null;
   hasMore: boolean;
 }> {
@@ -225,11 +344,24 @@ export async function getFyudeeGoHistoryPage(params: {
       pageQuery = orderedQuery.startAfter(cursorSnap);
     }
 
-    const snapshot = await pageQuery.limit(pageSize).get();
+    const summaryPaths = HISTORY_SUMMARY_FIELD_PATHS[fyugoId];
+    const queryWithSelect =
+      typeof (pageQuery as { select?: (...fields: string[]) => typeof pageQuery }).select ===
+      "function"
+        ? (pageQuery as { select: (...fields: string[]) => typeof pageQuery }).select(
+            ...summaryPaths,
+          )
+        : pageQuery;
+
+    const snapshot = await queryWithSelect.limit(pageSize).get();
     const docs = snapshot.docs;
 
     const items = docs.map((doc) =>
-      serializeHistoryDocument(doc.data() as StoredHistoryDocument<unknown>, doc.id),
+      serializeHistorySummaryDocument(
+        doc.data() as StoredHistoryDocument<unknown>,
+        doc.id,
+        fyugoId,
+      ),
     );
 
     let hasMore = false;
@@ -237,7 +369,13 @@ export async function getFyudeeGoHistoryPage(params: {
 
     if (docs.length === pageSize) {
       const lastDoc = docs[docs.length - 1]!;
-      const probeSnap = await orderedQuery.startAfter(lastDoc).limit(1).get();
+      const probeBase = orderedQuery.startAfter(lastDoc);
+      const probeQuery =
+        typeof (probeBase as { select?: (...fields: string[]) => typeof probeBase }).select ===
+        "function"
+          ? (probeBase as { select: (...fields: string[]) => typeof probeBase }).select("playId")
+          : probeBase;
+      const probeSnap = await probeQuery.limit(1).get();
       hasMore = !probeSnap.empty;
       nextCursor = hasMore ? lastDoc.id : null;
     }
@@ -254,6 +392,54 @@ export async function getFyudeeGoHistoryPage(params: {
         operation: "getFyudeeGoHistoryPage",
         fyugoId,
         hasCursor,
+        error,
+        classified,
+      });
+    }
+    throw classified;
+  }
+}
+
+/**
+ * Fetches one complete historical play document by `historyId` for the authenticated Fyudee
+ * and requested Fyugo. Returns null if the document does not exist or ownership mismatches.
+ */
+export async function getFyudeeGoHistoryDetail(params: {
+  fyudeeId: string;
+  fyugoId: PlayableFyugoId;
+  historyId: string;
+  dbOverride?: Firestore;
+}): Promise<FyudeeGoHistoryDto | null> {
+  const { fyudeeId, fyugoId, historyId, dbOverride } = params;
+  const trimmedId = historyId.trim();
+
+  if (!isValidHistoryCursorId(trimmedId)) {
+    throw new FirestoreServiceError(
+      "invalid_history_id",
+      "History record identifier format is invalid.",
+      400,
+    );
+  }
+
+  try {
+    const db = dbOverride ?? getFirestoreDb();
+    const docSnap = await getFyudeeHistoryCollectionRef(db, fyudeeId, fyugoId).doc(trimmedId).get();
+    if (!docSnap.exists) {
+      return null;
+    }
+
+    const data = docSnap.data() as Partial<StoredHistoryDocument<unknown>> | undefined;
+    if (!data || data.fyudeeId !== fyudeeId || data.fyugoId !== fyugoId) {
+      return null;
+    }
+
+    return serializeHistoryDocument(data as StoredHistoryDocument<unknown>, docSnap.id);
+  } catch (error) {
+    const classified = classifyFirestoreError(error);
+    if (classified.code !== "invalid_history_id") {
+      logFirestoreOperationError({
+        operation: "getFyudeeGoHistoryDetail",
+        fyugoId,
         error,
         classified,
       });

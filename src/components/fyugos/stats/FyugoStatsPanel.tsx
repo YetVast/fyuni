@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   History,
   Loader2,
@@ -15,20 +16,22 @@ import * as React from "react";
 import type {
   AsyncLoadStatus,
   FyugoViewMode,
+  HistoryDetailViewState,
 } from "@/components/fyugos/stats/useFyugoPlayPersistence";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { PlayerAuthMode } from "@/types/auth";
 import type {
   FyudeeGoHistoryDto,
+  FyudeeGoHistorySummaryDto,
   FyudeeGoStatsDto,
   OneS2dGameStats,
-  OneS2dHistoryDetails,
+  OneS2dHistorySummaryDetails,
   PandhidokuGameStats,
-  PandhidokuHistoryDetails,
+  PandhidokuHistorySummaryDetails,
   PlayableFyugoId,
   UltimateTicTacToeGameStats,
-  UltimateTicTacToeHistoryDetails,
+  UltimateTicTacToeHistorySummaryDetails,
 } from "@/types/fyudee-stats";
 
 export interface FyugoStatsPanelProps {
@@ -40,17 +43,24 @@ export interface FyugoStatsPanelProps {
   stats: FyudeeGoStatsDto | null;
   statsError: string | null;
   historyStatus: AsyncLoadStatus;
-  historyItems: readonly FyudeeGoHistoryDto[];
+  historyItems: readonly FyudeeGoHistorySummaryDto[];
   hasMoreHistory: boolean;
   isLoadingMoreHistory: boolean;
   historyError: string | null;
   loadMoreError: string | null;
+  historyDetailViewState?: HistoryDetailViewState;
+  selectedHistoryDetail?: FyudeeGoHistoryDto | null;
+  historyDetailError?: string | null;
+  renderHistoryDetail?: (record: FyudeeGoHistoryDto) => React.ReactNode;
   onBackToGame: () => void;
   onRetryStats: () => void;
   onOpenHistory: () => void;
   onCloseHistory: () => void;
   onLoadMoreHistory: () => void;
   onRetryHistory: () => void;
+  onSelectHistoryItem?: (historyId: string) => void;
+  onBackToHistory?: () => void;
+  onRetryHistoryDetail?: () => void;
   onSignIn: () => void;
 }
 
@@ -250,86 +260,98 @@ function HistoryResultBadge({ result }: { result?: string }) {
   return <Badge tone="neutral">{result}</Badge>;
 }
 
-function HistoryItemDetails({ item }: { item: FyudeeGoHistoryDto }) {
+function HistoryItemSummary({ item }: { item: FyudeeGoHistorySummaryDto }) {
   if (item.fyugoId === "1s2d") {
-    const details = item.details as OneS2dHistoryDetails;
-    return (
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge tone="neutral" className="font-mono">
-            {details.difficultyName}
-          </Badge>
-          <span>
-            {details.crackedAttemptNumber !== undefined
-              ? `Cracked on attempt #${details.crackedAttemptNumber}`
-              : `${details.attemptCount} ${details.attemptCount === 1 ? "attempt" : "attempts"}`}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono">Code: {details.revealedSecret}</span>
-        </div>
+    const details = (item.details ?? {}) as Partial<OneS2dHistorySummaryDetails>;
+    const difficultyLabel =
+      details.difficultyName ??
+      (details.difficultyId ? ONES2D_DIFFICULTY_LABELS[details.difficultyId] : undefined);
 
-        {details.attempts && details.attempts.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {details.attempts.map((attempt) => (
-              <span
-                key={attempt.attemptNumber}
-                className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-foreground"
-              >
-                <span className="text-muted-foreground">#{attempt.attemptNumber}</span>
-                <span>{attempt.guess}</span>
-                <span className="text-muted-foreground">{attempt.result}</span>
-              </span>
-            ))}
-          </div>
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {difficultyLabel ? (
+          <Badge tone="neutral" className="font-mono">
+            {difficultyLabel}
+          </Badge>
+        ) : null}
+        {details.crackedAttemptNumber !== undefined ? (
+          <span>Cracked on attempt #{details.crackedAttemptNumber}</span>
+        ) : null}
+        {details.attemptCount !== undefined ? (
+          <>
+            {details.crackedAttemptNumber !== undefined ? <span aria-hidden="true">·</span> : null}
+            <span>
+              {details.attemptCount} {details.attemptCount === 1 ? "attempt" : "attempts"}
+            </span>
+          </>
         ) : null}
       </div>
     );
   }
 
   if (item.fyugoId === "ultimate-tic-tac-toe") {
-    const details = item.details as UltimateTicTacToeHistoryDetails;
+    const details = (item.details ?? {}) as Partial<UltimateTicTacToeHistorySummaryDetails>;
     return (
-      <div className="space-y-1.5 text-xs text-muted-foreground">
+      <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="neutral" className="font-mono">
-            {details.mode === "one-fyudee" ? "1 Fyudee" : "2 Fyudees"}
-          </Badge>
-          <span className="text-foreground">
-            {details.playerNames.X} (X) vs {details.playerNames.O} (O)
-          </span>
+          {details.mode ? (
+            <Badge tone="neutral" className="font-mono">
+              {details.mode === "one-fyudee" ? "1 Fyudee" : "2 Fyudees"}
+            </Badge>
+          ) : null}
+          {details.playerNames ? (
+            <span className="text-foreground">
+              {details.playerNames.X} (X) vs {details.playerNames.O} (O)
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <span>{details.moveCount} moves</span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Micro boards: X {details.microBoardsWonX} · O {details.microBoardsWonO} · Draw{" "}
-            {details.microBoardsDrawn}
-          </span>
+          {details.moveCount !== undefined ? <span>{details.moveCount} moves</span> : null}
+          {details.microBoardsWonX !== undefined &&
+          details.microBoardsWonO !== undefined &&
+          details.microBoardsDrawn !== undefined ? (
+            <>
+              {details.moveCount !== undefined ? <span aria-hidden="true">·</span> : null}
+              <span>
+                Micro: X {details.microBoardsWonX} · O {details.microBoardsWonO} · Draw{" "}
+                {details.microBoardsDrawn}
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
     );
   }
 
-  const details = item.details as PandhidokuHistoryDetails;
+  const details = (item.details ?? {}) as Partial<PandhidokuHistorySummaryDetails>;
   return (
-    <div className="space-y-1.5 text-xs text-muted-foreground">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {details.mode ? (
         <Badge tone="neutral" className="font-mono">
           {details.mode === "ascending" ? `Level ${details.level ?? "?"} / 49` : "Random"}
         </Badge>
+      ) : null}
+      {details.size !== undefined ? (
         <Badge tone="neutral" className="font-mono">
           {details.size}×{details.size}
         </Badge>
+      ) : null}
+      {details.tierLabel ? (
+        <Badge tone="neutral" className="font-mono">
+          {details.tierLabel}
+        </Badge>
+      ) : null}
+      {details.tailMode ? (
         <span className="font-mono text-[11px]">
           Tail: {PANDHIDOKU_TAIL_LABELS[details.tailMode] ?? details.tailMode}
         </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-        <span>{details.placedCount} pigs placed</span>
-        {details.placements && details.placements.length > 0 ? (
-          <span>({details.placements.map((p) => `r${p.row + 1}c${p.col + 1}`).join(", ")})</span>
-        ) : null}
-      </div>
+      ) : null}
+      {details.placedCount !== undefined ? (
+        <>
+          {details.tailMode ? <span aria-hidden="true">·</span> : null}
+          <span className="font-mono text-[11px]">{details.placedCount} pigs placed</span>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -352,14 +374,95 @@ export function FyugoStatsPanel({
   isLoadingMoreHistory,
   historyError,
   loadMoreError,
+  historyDetailViewState = "list",
+  selectedHistoryDetail = null,
+  historyDetailError = null,
+  renderHistoryDetail,
   onBackToGame,
   onRetryStats,
   onOpenHistory,
   onCloseHistory,
   onLoadMoreHistory,
   onRetryHistory,
+  onSelectHistoryItem,
+  onBackToHistory,
+  onRetryHistoryDetail,
   onSignIn,
 }: FyugoStatsPanelProps) {
+  const isDetailStage =
+    authMode === "authenticated" && view === "history" && historyDetailViewState !== "list";
+
+  if (isDetailStage) {
+    return (
+      <section
+        aria-label={`${fyugoTitle} historical game`}
+        data-testid="fyugo-history-detail-view"
+        className="mx-auto w-full max-w-[34rem] space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-brand-border bg-card px-3.5 py-2.5">
+          <Button type="button" variant="outline" size="sm" onClick={onBackToHistory}>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Back to History</span>
+          </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="neutral" className="font-mono">
+              Historical Replay
+            </Badge>
+            {selectedHistoryDetail?.completedAt ? (
+              <time
+                dateTime={selectedHistoryDetail.completedAt}
+                className="font-mono text-[11px] text-muted-foreground"
+              >
+                {formatLocalizedDateTime(selectedHistoryDetail.completedAt)}
+              </time>
+            ) : null}
+          </div>
+        </div>
+
+        {historyDetailViewState === "loading-detail" ? (
+          <div
+            role="status"
+            data-testid="fyugo-history-detail-loading"
+            className="flex items-center justify-center gap-2 rounded-[var(--radius)] border border-border bg-card py-12 text-xs text-muted-foreground"
+          >
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <span>Loading historical {fyugoTitle} record...</span>
+          </div>
+        ) : null}
+
+        {historyDetailViewState === "error" ? (
+          <div
+            role="alert"
+            data-testid="fyugo-history-detail-error"
+            className="space-y-3 rounded-[var(--radius)] border border-destructive/40 bg-destructive/10 p-5 text-center"
+          >
+            <div className="flex items-center justify-center gap-2 text-xs font-medium text-foreground">
+              <AlertCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
+              <span>{historyDetailError ?? "Unable to load historical game details."}</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={onRetryHistoryDetail}>
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={onBackToHistory}>
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Back to History</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {historyDetailViewState === "detail" && selectedHistoryDetail ? (
+          <div data-testid="fyugo-history-detail-content">
+            {renderHistoryDetail ? renderHistoryDetail(selectedHistoryDetail) : null}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={`${fyugoTitle} statistics`}
@@ -558,32 +661,45 @@ export function FyugoStatsPanel({
                 ) : null}
 
                 {historyItems.length > 0 ? (
-                  <ol aria-label={`${fyugoTitle} FyudeeGo History`} className="space-y-2.5">
-                    {historyItems.map((item) => (
-                      <li
-                        key={item.playId}
-                        className="space-y-2 rounded-[var(--radius)] border border-border bg-background p-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <HistoryResultBadge result={item.result} />
-                            {item.timeTaken !== undefined ? (
-                              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                                {formatDurationSeconds(item.timeTaken)}
-                              </span>
-                            ) : null}
-                          </div>
-                          <time
-                            dateTime={item.completedAt}
-                            className="font-mono text-[11px] text-muted-foreground"
+                  <ol aria-label={`${fyugoTitle} FyudeeGo History`} className="space-y-2">
+                    {historyItems.map((item) => {
+                      const targetHistoryId = item.historyId || item.playId;
+                      return (
+                        <li key={targetHistoryId}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectHistoryItem?.(targetHistoryId)}
+                            aria-label={`Inspect ${fyugoTitle} game from ${formatLocalizedDateTime(item.completedAt)}`}
+                            className="group w-full cursor-pointer space-y-2 rounded-[var(--radius)] border border-border bg-background p-3 text-left transition-colors duration-150 hover:border-brand-border hover:bg-muted/45 active:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            {formatLocalizedDateTime(item.completedAt)}
-                          </time>
-                        </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <HistoryResultBadge result={item.result} />
+                                {item.timeTaken !== undefined ? (
+                                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                                    {formatDurationSeconds(item.timeTaken)}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <time
+                                  dateTime={item.completedAt}
+                                  className="font-mono text-[11px] text-muted-foreground"
+                                >
+                                  {formatLocalizedDateTime(item.completedAt)}
+                                </time>
+                                <ChevronRight
+                                  className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                                  aria-hidden="true"
+                                />
+                              </div>
+                            </div>
 
-                        <HistoryItemDetails item={item} />
-                      </li>
-                    ))}
+                            <HistoryItemSummary item={item} />
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ol>
                 ) : null}
 

@@ -26,6 +26,7 @@ export type FirestoreServiceErrorCode =
   | "firestore_unavailable"
   | "missing_index"
   | "invalid_cursor"
+  | "invalid_history_id"
   | "transaction_failed"
   | "unexpected_error";
 

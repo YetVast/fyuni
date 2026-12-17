@@ -25,9 +25,13 @@ import { PigMascot } from "@/components/fyugos/pandhidoku/PigMascot";
 import { PigTailMark } from "@/components/fyugos/pandhidoku/PigTailMark";
 import { FyugoStatsPanel } from "@/components/fyugos/stats/FyugoStatsPanel";
 import { PlayRecordingBadge } from "@/components/fyugos/stats/PlayRecordingBadge";
-import { useFyugoPlayPersistence } from "@/components/fyugos/stats/useFyugoPlayPersistence";
+import {
+  useFyugoPlayPersistence,
+  type PlayRecordingState,
+} from "@/components/fyugos/stats/useFyugoPlayPersistence";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { adaptPandhidokuHistoryRecord } from "@/lib/fyudee-stats/history-adapters";
 import {
   PANDHIDOKU_ASCENDING_SIZES,
   PANDHIDOKU_DEFAULT_OPACITY_LEVEL,
@@ -46,11 +50,16 @@ import {
 } from "@/lib/fyugos/pandhidoku/gameplay";
 import type {
   CellCoord,
+  PandhidokuBoardStatus,
+  PandhidokuGridSize,
+  PandhidokuMode,
   PandhidokuOpacityLevel,
+  PandhidokuPendingConfirmation,
   PandhidokuSessionState,
   PandhidokuTailMode,
 } from "@/lib/fyugos/pandhidoku/types";
 import { cn } from "@/lib/utils";
+import type { PlayerAuthMode } from "@/types/auth";
 
 interface PandhidokuInstructionsProps {
   opacityLevel: PandhidokuOpacityLevel;
@@ -119,10 +128,11 @@ function PandhidokuInstructions({
 
 interface TailModeDropdownProps {
   tailMode: PandhidokuTailMode;
+  disabled?: boolean;
   onSelectTailMode: (mode: PandhidokuTailMode) => void;
 }
 
-function TailModeDropdown({ tailMode, onSelectTailMode }: TailModeDropdownProps) {
+function TailModeDropdown({ tailMode, disabled = false, onSelectTailMode }: TailModeDropdownProps) {
   const [open, setOpen] = React.useState(false);
   const activeOption =
     PANDHIDOKU_TAIL_MODE_OPTIONS.find((option) => option.id === tailMode) ??
@@ -131,11 +141,19 @@ function TailModeDropdown({ tailMode, onSelectTailMode }: TailModeDropdownProps)
   const compactLabel = tailMode === "automatic" ? "Auto" : tailMode === "pro" ? "Pro" : null;
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={disabled ? false : open}
+      onOpenChange={(nextOpen) => {
+        if (!disabled) {
+          setOpen(nextOpen);
+        }
+      }}
+    >
       <Popover.Trigger
+        disabled={disabled}
         aria-label={`Tail mode: ${activeOption.label}`}
         title={`Tail mode: ${activeOption.label}`}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius)] border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors duration-150 hover:border-pink-400/70 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius)] border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors duration-150 hover:border-pink-400/70 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-70 disabled:hover:border-border disabled:hover:bg-background"
       >
         <PigTailMark className="h-4 w-4 shrink-0" />
         {compactLabel ? <span className="font-mono text-xs">{compactLabel}</span> : null}
@@ -188,6 +206,431 @@ function TailModeDropdown({ tailMode, onSelectTailMode }: TailModeDropdownProps)
 export interface PandhidokuConsoleProps {
   generators?: PuzzleGenerators;
   initialState?: PandhidokuSessionState;
+}
+
+interface PandhidokuGameViewProps {
+  readOnly?: boolean;
+  mode: PandhidokuMode;
+  size: PandhidokuGridSize;
+  levelNumber?: number;
+  tierLabel?: string;
+  regions: readonly (readonly number[])[];
+  placements: readonly CellCoord[];
+  manualTails: readonly CellCoord[];
+  tailMode: PandhidokuTailMode;
+  opacityLevel: PandhidokuOpacityLevel;
+  selectedCell: CellCoord | null;
+  status: PandhidokuBoardStatus;
+  elapsedSeconds: number;
+  isMastered?: boolean;
+  hasExactRegions?: boolean;
+  lastFeedback?: string | null;
+  pendingConfirmation?: PandhidokuPendingConfirmation | null;
+  authMode?: PlayerAuthMode;
+  recordingState?: PlayRecordingState;
+  onReturnToModes?: () => void;
+  onSelectTailMode?: (tailMode: PandhidokuTailMode) => void;
+  onRestartRequest?: () => void;
+  onRevealRequest?: () => void;
+  onConfirmPending?: () => void;
+  onCancelPending?: () => void;
+  onStartFreshAscendingRun?: () => void;
+  onNextAscendingLevel?: () => void;
+  onGoAgainRandom?: () => void;
+  onSelectCell?: (row: number, col: number) => void;
+  onSingleTapCell?: (row: number, col: number) => void;
+  onLongPressCell?: (row: number, col: number) => void;
+  onDoubleTapCell?: (row: number, col: number) => void;
+}
+
+function PandhidokuGameView({
+  readOnly = false,
+  mode,
+  size,
+  levelNumber,
+  tierLabel,
+  regions,
+  placements,
+  manualTails,
+  tailMode,
+  opacityLevel,
+  selectedCell,
+  status,
+  elapsedSeconds,
+  isMastered = false,
+  hasExactRegions = true,
+  lastFeedback = null,
+  pendingConfirmation = null,
+  authMode,
+  recordingState,
+  onReturnToModes,
+  onSelectTailMode,
+  onRestartRequest,
+  onRevealRequest,
+  onConfirmPending,
+  onCancelPending,
+  onStartFreshAscendingRun,
+  onNextAscendingLevel,
+  onGoAgainRandom,
+  onSelectCell,
+  onSingleTapCell,
+  onLongPressCell,
+  onDoubleTapCell,
+}: PandhidokuGameViewProps) {
+  const isWon = status === "won";
+  const isRevealed = status === "revealed";
+  const isRoundEnded = isWon || isRevealed;
+  const isLevelsMode = mode === "ascending";
+  const formattedTime = formatElapsedTime(elapsedSeconds);
+
+  return (
+    <div
+      data-testid={readOnly ? "pandhidoku-historical-view" : "pandhidoku-gameplay-view"}
+      data-readonly={readOnly ? "true" : undefined}
+      className="pandhidoku-accent space-y-2.5 sm:space-y-3"
+    >
+      {/* Row 1 — Modes | Static Mode Label (+ Level in Levels mode) | Tail dropdown */}
+      <div
+        aria-label="Pandhidoku mode and progress"
+        className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-0.5"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={readOnly}
+          onClick={readOnly ? undefined : onReturnToModes}
+          className="h-8 justify-self-start px-2"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Modes</span>
+        </Button>
+
+        <div className="flex items-center justify-center gap-2 justify-self-center font-mono text-xs font-semibold text-foreground">
+          <span>{isLevelsMode ? "Levels" : "Random"}</span>
+          {isLevelsMode ? (
+            <span className="text-muted-foreground tabular-nums">
+              Level {levelNumber ?? "?"} / {PANDHIDOKU_TOTAL_LEVELS}
+            </span>
+          ) : (
+            <span className="text-muted-foreground tabular-nums">
+              {size}×{size}
+              {tierLabel ? ` · ${tierLabel}` : ""}
+            </span>
+          )}
+        </div>
+
+        <div className="justify-self-end">
+          <TailModeDropdown
+            tailMode={tailMode}
+            disabled={readOnly}
+            onSelectTailMode={(nextMode) => onSelectTailMode?.(nextMode)}
+          />
+        </div>
+      </div>
+
+      {/* Row 2 — Restart + Reveal (left) | Pig count (center) | Timer (right) */}
+      <div
+        aria-label="Pandhidoku controls"
+        className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
+      >
+        <div className="flex items-center gap-1.5 justify-self-start">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={readOnly}
+            onClick={readOnly ? undefined : onRestartRequest}
+            className="h-8 px-2 sm:px-2.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Restart</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={readOnly || status !== "playing"}
+            onClick={readOnly ? undefined : onRevealRequest}
+            className="h-8 px-2 sm:px-2.5"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reveal</span>
+          </Button>
+        </div>
+
+        <span
+          aria-label={`Placed pigs ${placements.length} of ${size}`}
+          data-testid="pandhidoku-pig-count"
+          className="inline-flex items-center justify-center gap-1.5 justify-self-center font-mono text-xs font-semibold text-foreground tabular-nums"
+        >
+          <PigMascot className="h-4 w-4 shrink-0" />
+          <span>
+            {placements.length}/{size}
+          </span>
+        </span>
+
+        <span
+          aria-label={`Elapsed timer ${formattedTime}`}
+          data-testid="pandhidoku-timer"
+          className="justify-self-end font-mono text-sm font-semibold text-foreground tabular-nums"
+        >
+          {formattedTime}
+        </span>
+      </div>
+
+      {/* Confirmation dialog before discarding active board progress */}
+      {!readOnly && pendingConfirmation ? (
+        <div
+          role="alertdialog"
+          aria-labelledby="pdk-confirm-heading"
+          className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <div>
+              <p id="pdk-confirm-heading" className="text-xs font-semibold text-foreground">
+                {pendingConfirmation.type === "restart"
+                  ? "Restart current puzzle?"
+                  : pendingConfirmation.type === "reveal"
+                    ? "Reveal solution?"
+                    : "Return to mode selection?"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {pendingConfirmation.type === "restart"
+                  ? "Clear placed pigs and tail marks and restart this puzzle?"
+                  : pendingConfirmation.type === "reveal"
+                    ? "Are you sure you want to reveal the solution? This will end your current round."
+                    : "Discard current board progress on this puzzle?"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {pendingConfirmation.type === "reveal" ? (
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={onCancelPending}>
+                  Cancel
+                </Button>
+                <Button type="button" variant="primary" size="sm" onClick={onConfirmPending}>
+                  Reveal
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="primary" size="sm" onClick={onConfirmPending}>
+                  Confirm
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={onCancelPending}>
+                  Cancel
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Completion celebration banner (Level 49 Master vs Level 1-48 / Random Solved) */}
+      {isWon ? (
+        isLevelsMode && isMastered ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-3 rounded-[var(--radius)] border-2 border-pink-400 bg-secondary/55 p-4 text-center sm:p-5"
+          >
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-pink-400/60 bg-pink-500/15 motion-safe:animate-pig-pop">
+              <PigMascot mood="celebrate" className="h-11 w-11" />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-2">
+                <Award className="h-5 w-5 text-pink-500 dark:text-pink-300" aria-hidden="true" />
+                <h2 className="text-lg font-semibold text-foreground">Pandhidoku Master!</h2>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                All 49 levels completed across every grid from 5×5 to 11×11!
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-foreground">
+              <Badge tone="success">49 / 49 Levels Completed</Badge>
+              <Badge tone="neutral">
+                {size}×{size}
+              </Badge>
+              <Badge tone="neutral">{formattedTime}</Badge>
+            </div>
+
+            {!readOnly && authMode && recordingState ? (
+              <PlayRecordingBadge authMode={authMode} recordingState={recordingState} />
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={readOnly}
+                onClick={readOnly ? undefined : onStartFreshAscendingRun}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Start Fresh Run</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={readOnly}
+                onClick={readOnly ? undefined : onReturnToModes}
+              >
+                <span>Back to Modes</span>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-success bg-secondary/50 p-3.5 text-center sm:p-4"
+          >
+            <div className="flex items-center gap-3">
+              <PigMascot mood="celebrate" className="h-10 w-10 motion-safe:animate-pig-pop" />
+              <div className="text-left">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-foreground">Puzzle Solved!</h2>
+                </div>
+                <p className="font-mono text-xs text-muted-foreground">
+                  {isLevelsMode
+                    ? `Level ${levelNumber ?? "?"} / ${PANDHIDOKU_TOTAL_LEVELS} · ${size}×${size}`
+                    : `Random · ${size}×${size}`}
+                  {" · "}
+                  {formattedTime}
+                </p>
+              </div>
+            </div>
+
+            {!readOnly && authMode && recordingState ? (
+              <PlayRecordingBadge authMode={authMode} recordingState={recordingState} />
+            ) : null}
+
+            {isLevelsMode ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={readOnly}
+                onClick={readOnly ? undefined : onNextAscendingLevel}
+              >
+                <span>Next Level</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={readOnly}
+                onClick={readOnly ? undefined : onGoAgainRandom}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Go Again</span>
+              </Button>
+            )}
+          </div>
+        )
+      ) : null}
+
+      {/* Revealed solution banner (distinct from completed celebration) */}
+      {isRevealed ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pandhidoku-revealed-banner"
+          className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-warning bg-warning/10 p-3.5 text-center sm:p-4"
+        >
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-warning" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-foreground">Solution Revealed</h2>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            This round has ended.{" "}
+            {readOnly
+              ? "Viewing read-only historical board."
+              : `Restart to replay this puzzle${!isLevelsMode ? ", or select Go Again for a new puzzle" : ""}.`}
+          </p>
+          {!readOnly && authMode && recordingState ? (
+            <PlayRecordingBadge authMode={authMode} recordingState={recordingState} />
+          ) : null}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={readOnly}
+              onClick={readOnly ? undefined : onRestartRequest}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Restart</span>
+            </Button>
+            {!isLevelsMode ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={readOnly}
+                onClick={readOnly ? undefined : onGoAgainRandom}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Go Again</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {readOnly && !hasExactRegions ? (
+        <p className="mx-auto max-w-[34rem] text-center font-mono text-[11px] text-muted-foreground">
+          Region layout reconstructed with fallback grid for this legacy record.
+        </p>
+      ) : null}
+
+      {/* Concise gesture instruction & validation feedback */}
+      {!readOnly && !isRoundEnded ? (
+        <div className="mx-auto flex min-h-7 w-full max-w-[34rem] items-center justify-center px-1 text-center">
+          {lastFeedback ? (
+            <div
+              role="alert"
+              className="flex items-center justify-center gap-1.5 text-xs font-medium text-destructive"
+            >
+              <PigMascot mood="peek" className="h-4 w-4 shrink-0" />
+              <span>{lastFeedback}</span>
+            </div>
+          ) : (
+            <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+              Tap to mark a tail · Long press to place a pig · Double tap to clear
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {/* Interactive N x N spatial puzzle board */}
+      <PandhidokuBoard
+        size={size}
+        regions={regions}
+        placements={placements}
+        manualTails={manualTails}
+        tailMode={tailMode}
+        opacityLevel={opacityLevel}
+        selectedCell={readOnly ? null : selectedCell}
+        status={status}
+        interactionLocked={readOnly || pendingConfirmation !== null}
+        onSelectCell={(row, col) => onSelectCell?.(row, col)}
+        onSingleTapCell={(row, col) => onSingleTapCell?.(row, col)}
+        onLongPressCell={(row, col) => onLongPressCell?.(row, col)}
+        onDoubleTapCell={(row, col) => onDoubleTapCell?.(row, col)}
+      />
+    </div>
+  );
 }
 
 export function PandhidokuConsole({ generators, initialState }: PandhidokuConsoleProps) {
@@ -361,17 +804,43 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
         isLoadingMoreHistory={persistence.isLoadingMoreHistory}
         historyError={persistence.historyError}
         loadMoreError={persistence.loadMoreError}
+        historyDetailViewState={persistence.historyDetailViewState}
+        selectedHistoryDetail={persistence.selectedHistoryDetail}
+        historyDetailError={persistence.historyDetailError}
+        renderHistoryDetail={(record) => {
+          const model = adaptPandhidokuHistoryRecord(record);
+          return (
+            <PandhidokuGameView
+              readOnly
+              mode={model.mode}
+              size={model.size}
+              levelNumber={model.level}
+              tierLabel={model.tierLabel}
+              regions={model.regions}
+              placements={model.placements}
+              manualTails={[]}
+              tailMode={model.tailMode}
+              opacityLevel={opacityLevel}
+              selectedCell={null}
+              status={model.status}
+              elapsedSeconds={model.elapsedSeconds}
+              isMastered={model.isMastered}
+              hasExactRegions={model.hasExactRegions}
+            />
+          );
+        }}
         onBackToGame={persistence.openGame}
         onRetryStats={persistence.retryStats}
         onOpenHistory={persistence.openHistory}
         onCloseHistory={persistence.closeHistory}
         onLoadMoreHistory={persistence.loadMoreHistory}
         onRetryHistory={persistence.retryHistory}
+        onSelectHistoryItem={persistence.selectHistoryItem}
+        onBackToHistory={persistence.backToHistory}
+        onRetryHistoryDetail={persistence.retryHistoryDetail}
         onSignIn={() => persistence.signIn()}
       />
     ) : null;
-
-  const formattedTime = formatElapsedTime(elapsedSeconds);
 
   if (sessionState.screen === "mode-selection" || !activePuzzle) {
     const previewMode = sessionState.selectedModePreview;
@@ -640,9 +1109,6 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
   }
 
   const { puzzle, placements, manualTails, status, lastFeedback } = activePuzzle;
-  const isWon = status === "won";
-  const isRevealed = status === "revealed";
-  const isRoundEnded = isWon || isRevealed;
   const isLevelsMode = sessionState.activeMode === "ascending";
   const levelSpec = puzzle.levelSpec ?? getAscendingLevelSpec(sessionState.ascendingCurrentLevel);
 
@@ -651,362 +1117,46 @@ export function PandhidokuConsole({ generators, initialState }: PandhidokuConsol
       {titleRow}
 
       {statsPanel ?? (
-        <div data-testid="pandhidoku-gameplay-view" className="space-y-2.5 sm:space-y-3">
-          {/* Row 1 — Modes | Static Mode Label (+ Level in Levels mode) | Tail dropdown */}
-          <div
-            aria-label="Pandhidoku mode and progress"
-            className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-0.5"
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => dispatch({ type: "request-return-to-modes" })}
-              className="h-8 justify-self-start px-2"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Modes</span>
-            </Button>
-
-            <div className="flex items-center justify-center gap-2 justify-self-center font-mono text-xs font-semibold text-foreground">
-              <span>{isLevelsMode ? "Levels" : "Random"}</span>
-              {isLevelsMode ? (
-                <span className="text-muted-foreground tabular-nums">
-                  Level {levelSpec.level} / {PANDHIDOKU_TOTAL_LEVELS}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="justify-self-end">
-              <TailModeDropdown
-                tailMode={sessionState.tailMode}
-                onSelectTailMode={(tailMode) => dispatch({ type: "set-tail-mode", tailMode })}
-              />
-            </div>
-          </div>
-
-          {/* Row 2 — Restart + Reveal (left) | Pig count (center) | Timer (right) */}
-          <div
-            aria-label="Pandhidoku controls"
-            className="mx-auto grid w-full max-w-[34rem] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 sm:px-3.5"
-          >
-            <div className="flex items-center gap-1.5 justify-self-start">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleRestartRequest}
-                className="h-8 px-2 sm:px-2.5"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Restart</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={status !== "playing"}
-                onClick={() => dispatch({ type: "request-reveal" })}
-                className="h-8 px-2 sm:px-2.5"
-              >
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reveal</span>
-              </Button>
-            </div>
-
-            <span
-              aria-label={`Placed pigs ${placements.length} of ${puzzle.size}`}
-              data-testid="pandhidoku-pig-count"
-              className="inline-flex items-center justify-center gap-1.5 justify-self-center font-mono text-xs font-semibold text-foreground tabular-nums"
-            >
-              <PigMascot className="h-4 w-4 shrink-0" />
-              <span>
-                {placements.length}/{puzzle.size}
-              </span>
-            </span>
-
-            <span
-              aria-label={`Elapsed timer ${formattedTime}`}
-              data-testid="pandhidoku-timer"
-              className="justify-self-end font-mono text-sm font-semibold text-foreground tabular-nums"
-            >
-              {formattedTime}
-            </span>
-          </div>
-
-          {/* Confirmation dialog before discarding active board progress */}
-          {sessionState.pendingConfirmation ? (
-            <div
-              role="alertdialog"
-              aria-labelledby="pdk-confirm-heading"
-              className="mx-auto flex w-full max-w-[34rem] flex-col gap-3 rounded-[var(--radius)] border border-warning bg-muted/60 p-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p id="pdk-confirm-heading" className="text-xs font-semibold text-foreground">
-                    {sessionState.pendingConfirmation.type === "restart"
-                      ? "Restart current puzzle?"
-                      : sessionState.pendingConfirmation.type === "reveal"
-                        ? "Reveal solution?"
-                        : "Return to mode selection?"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {sessionState.pendingConfirmation.type === "restart"
-                      ? "Clear placed pigs and tail marks and restart this puzzle?"
-                      : sessionState.pendingConfirmation.type === "reveal"
-                        ? "Are you sure you want to reveal the solution? This will end your current round."
-                        : "Discard current board progress on this puzzle?"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {sessionState.pendingConfirmation.type === "reveal" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => dispatch({ type: "cancel-pending" })}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={handleConfirmPending}
-                    >
-                      Reveal
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={handleConfirmPending}
-                    >
-                      Confirm
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => dispatch({ type: "cancel-pending" })}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          ) : null}
-
-          {/* Completion celebration banner (Level 49 Master vs Level 1-48 / Random Solved) */}
-          {isWon ? (
-            isLevelsMode && sessionState.ascendingMastered ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-3 rounded-[var(--radius)] border-2 border-pink-400 bg-secondary/55 p-4 text-center sm:p-5"
-              >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-pink-400/60 bg-pink-500/15 motion-safe:animate-pig-pop">
-                  <PigMascot mood="celebrate" className="h-11 w-11" />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-center gap-2">
-                    <Award
-                      className="h-5 w-5 text-pink-500 dark:text-pink-300"
-                      aria-hidden="true"
-                    />
-                    <h2 className="text-lg font-semibold text-foreground">Pandhidoku Master!</h2>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    All 49 levels completed across every grid from 5×5 to 11×11!
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-foreground">
-                  <Badge tone="success">49 / 49 Levels Completed</Badge>
-                  <Badge tone="neutral">
-                    {puzzle.size}×{puzzle.size}
-                  </Badge>
-                  <Badge tone="neutral">{formattedTime}</Badge>
-                </div>
-
-                <PlayRecordingBadge
-                  authMode={persistence.authMode}
-                  recordingState={persistence.recordingState}
-                />
-
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setRoundSeq((prev) => prev + 1);
-                      dispatch({ type: "start-fresh-ascending-run" });
-                    }}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Start Fresh Run</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => dispatch({ type: "request-return-to-modes" })}
-                  >
-                    <span>Back to Modes</span>
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-success bg-secondary/50 p-3.5 text-center sm:p-4"
-              >
-                <div className="flex items-center gap-3">
-                  <PigMascot mood="celebrate" className="h-10 w-10 motion-safe:animate-pig-pop" />
-                  <div className="text-left">
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-                      <h2 className="text-base font-semibold text-foreground">Puzzle Solved!</h2>
-                    </div>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {isLevelsMode
-                        ? `Level ${levelSpec.level} / ${PANDHIDOKU_TOTAL_LEVELS} · ${puzzle.size}×${puzzle.size}`
-                        : `Random · ${puzzle.size}×${puzzle.size}`}
-                      {" · "}
-                      {formattedTime}
-                    </p>
-                  </div>
-                </div>
-
-                <PlayRecordingBadge
-                  authMode={persistence.authMode}
-                  recordingState={persistence.recordingState}
-                />
-
-                {isLevelsMode ? (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setRoundSeq((prev) => prev + 1);
-                      dispatch({ type: "next-ascending-level" });
-                    }}
-                  >
-                    <span>Next Level</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setRoundSeq((prev) => prev + 1);
-                      dispatch({ type: "go-again-random" });
-                    }}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Go Again</span>
-                  </Button>
-                )}
-              </div>
-            )
-          ) : null}
-
-          {/* Revealed solution banner (distinct from completed celebration) */}
-          {isRevealed ? (
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="pandhidoku-revealed-banner"
-              className="mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 rounded-[var(--radius)] border border-warning bg-warning/10 p-3.5 text-center sm:p-4"
-            >
-              <div className="flex items-center gap-2">
-                <Eye className="h-4 w-4 text-warning" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-foreground">Solution Revealed</h2>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                This round has ended. Restart to replay this puzzle
-                {!isLevelsMode ? ", or select Go Again for a new puzzle" : ""}.
-              </p>
-              <PlayRecordingBadge
-                authMode={persistence.authMode}
-                recordingState={persistence.recordingState}
-              />
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button type="button" variant="secondary" size="sm" onClick={handleRestartRequest}>
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Restart</span>
-                </Button>
-                {!isLevelsMode ? (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setRoundSeq((prev) => prev + 1);
-                      dispatch({ type: "go-again-random" });
-                    }}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Go Again</span>
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {/* Concise gesture instruction & validation feedback */}
-          {!isRoundEnded ? (
-            <div className="mx-auto flex min-h-7 w-full max-w-[34rem] items-center justify-center px-1 text-center">
-              {lastFeedback ? (
-                <div
-                  role="alert"
-                  className="flex items-center justify-center gap-1.5 text-xs font-medium text-destructive"
-                >
-                  <PigMascot mood="peek" className="h-4 w-4 shrink-0" />
-                  <span>{lastFeedback}</span>
-                </div>
-              ) : (
-                <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
-                  Tap to mark a tail · Long press to place a pig · Double tap to clear
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          {/* Interactive N x N spatial puzzle board */}
-          <PandhidokuBoard
-            size={puzzle.size}
-            regions={puzzle.regions}
-            placements={placements}
-            manualTails={manualTails}
-            tailMode={sessionState.tailMode}
-            opacityLevel={opacityLevel}
-            selectedCell={selectedCell}
-            status={status}
-            interactionLocked={sessionState.pendingConfirmation !== null}
-            onSelectCell={(row, col) => setSelection({ puzzleId: puzzle.id, coord: { row, col } })}
-            onSingleTapCell={(row, col) => dispatch({ type: "toggle-manual-tail", row, col })}
-            onLongPressCell={(row, col) => dispatch({ type: "place-pig", row, col })}
-            onDoubleTapCell={(row, col) => dispatch({ type: "clear-cell", row, col })}
-          />
-        </div>
+        <PandhidokuGameView
+          mode={sessionState.activeMode ?? "random"}
+          size={puzzle.size}
+          levelNumber={isLevelsMode ? levelSpec.level : undefined}
+          regions={puzzle.regions}
+          placements={placements}
+          manualTails={manualTails}
+          tailMode={sessionState.tailMode}
+          opacityLevel={opacityLevel}
+          selectedCell={selectedCell}
+          status={status}
+          elapsedSeconds={elapsedSeconds}
+          isMastered={sessionState.ascendingMastered}
+          lastFeedback={lastFeedback}
+          pendingConfirmation={sessionState.pendingConfirmation}
+          authMode={persistence.authMode}
+          recordingState={persistence.recordingState}
+          onReturnToModes={() => dispatch({ type: "request-return-to-modes" })}
+          onSelectTailMode={(tailMode) => dispatch({ type: "set-tail-mode", tailMode })}
+          onRestartRequest={handleRestartRequest}
+          onRevealRequest={() => dispatch({ type: "request-reveal" })}
+          onConfirmPending={handleConfirmPending}
+          onCancelPending={() => dispatch({ type: "cancel-pending" })}
+          onStartFreshAscendingRun={() => {
+            setRoundSeq((prev) => prev + 1);
+            dispatch({ type: "start-fresh-ascending-run" });
+          }}
+          onNextAscendingLevel={() => {
+            setRoundSeq((prev) => prev + 1);
+            dispatch({ type: "next-ascending-level" });
+          }}
+          onGoAgainRandom={() => {
+            setRoundSeq((prev) => prev + 1);
+            dispatch({ type: "go-again-random" });
+          }}
+          onSelectCell={(row, col) => setSelection({ puzzleId: puzzle.id, coord: { row, col } })}
+          onSingleTapCell={(row, col) => dispatch({ type: "toggle-manual-tail", row, col })}
+          onLongPressCell={(row, col) => dispatch({ type: "place-pig", row, col })}
+          onDoubleTapCell={(row, col) => dispatch({ type: "clear-cell", row, col })}
+        />
       )}
     </div>
   );

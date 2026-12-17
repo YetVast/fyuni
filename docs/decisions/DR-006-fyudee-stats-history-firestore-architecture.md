@@ -16,15 +16,16 @@ FYUni V1 introduced optional **Yet Vast Auth** authentication (`Fyudee`, canonic
 
 2. **Two Independent Root Collections:**
    - **Aggregated Statistics (`fyudeegostats/{fyudeeId}/fyugos/{fyugoId}`):** Stores one current aggregate document per Fyudee per Fyugo with common fields (`totalPlays`, `completedPlays`, optional `wins`/`losses`, `totalTimeTaken`, `averageTimeTaken`, timestamps) and a flexible `gameStats` object tailored to each game's real mechanics (avoiding fabricated scores or meaningless zero values).
-   - **Immutable Play History (`fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos/{historyDocumentId}`):** Stores one immutable document per completed/ended round using deterministic, collision-safe document IDs `{fyugoId}_{fyudeeId}_{YYYYMMDDHHmmss}` (UTC, appending a short deterministic suffix only on same-second collisions), server-generated `playId` for idempotent deduplication, bounded per-play arrays, and game-specific `details`.
+   - **Immutable Play History (`fyudeegohistory/{fyudeeId}/fyugos/{fyugoId}/fyudeegos/{historyDocumentId}`):** Stores one immutable document per completed/ended round using deterministic, collision-safe document IDs `{fyugoId}_{fyudeeId}_{YYYYMMDDHHmmss}` (UTC, appending a short deterministic suffix only on same-second collisions), server-generated `playId` for idempotent deduplication, bounded per-play arrays, and game-specific `details` (using Firestore-safe 1D arrays `boardCells` for Ultimate Tic-Tac-Toe and `regionCells` for Pandhidoku rather than nested 2D arrays).
 
 3. **Server-Issued Play Tokens & Atomic Transactions:**
    - `POST /api/fyugos/[fyugoId]/plays/start` issues a server-signed HS256 `playToken` binding `playId`, `fyudeeId`, `fyugoId`, and `startedAt` to the authenticated session.
    - `POST /api/fyugos/[fyugoId]/plays/complete` verifies the session, CSRF/Origin, `playToken` ownership, and game-rule consistency, then runs a single Firestore transaction (`db.runTransaction`) that reads both documents first, exits idempotently (`duplicate: true`) if `playId` already exists, and otherwise writes the immutable history record and updates aggregate statistics incrementally.
 
-4. **Cursor Pagination & View Separation:**
-   - `GET /api/fyugos/[fyugoId]/history` enforces `orderBy("completedAt", "desc")`, secondary `orderBy("playId", "desc")`, `limit(7)`, and `startAfter(lastDocumentSnapshot)` on `fyudeegos` (composite index recorded in `firestore.indexes.json` and `firebase.json`).
-   - `FyugoTitleRow` places **Info** on the left, title in the center, and **Stats** on the right. Opening Stats replaces the gameplay view without resetting active game state; **FyudeeGo History** loads lazily below Stats only when requested.
+4. **Two-Stage History Projection, Detail API & Cursor Pagination:**
+   - `GET /api/fyugos/[fyugoId]/history` enforces `orderBy("completedAt", "desc")`, secondary `orderBy("playId", "desc")`, `limit(7)`, `startAfter(lastDocumentSnapshot)`, and Firestore `.select(...)` field projection to return lightweight Stage 1 summary cards without transferring attempt lists, board arrays, or region grids.
+   - `GET /api/fyugos/[fyugoId]/history/[historyId]` authenticates `session.yvUserId`, validates `historyId` format and ownership (`fyudeeId` + `fyugoId`), and returns the complete historical record for Stage 2 read-only replay in the original Fyugo UI components (with version-aware adapters for `v1.0.0` and `v1.1.0` records).
+   - `FyugoTitleRow` places **Info** on the left, title in the center, and **Stats** on the right. Opening Stats replaces the gameplay view without resetting active game state; **FyudeeGo History** loads lazily below Stats only when requested, and returning from Stage 2 detail preserves list pagination without re-fetching.
 
 ## Consequences
 

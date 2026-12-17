@@ -15,6 +15,7 @@ import { generateUniquePuzzle } from "@/lib/fyugos/pandhidoku/generator";
 import type { FyudeeIdentity } from "@/types/auth";
 import type {
   FyudeeGoHistoryDto,
+  FyudeeGoHistorySummaryDto,
   FyudeeGoStatsDto,
   FyudeeHistoryApiResponse,
 } from "@/types/fyudee-stats";
@@ -27,9 +28,33 @@ const AUTH_USER: FyudeeIdentity = {
   expiresAt: "2030-01-01T00:00:00.000Z",
 };
 
+function make1s2dHistorySummaryItem(index: number): FyudeeGoHistorySummaryDto {
+  const iso = new Date(Date.UTC(2026, 11, 17, 12, 0, index)).toISOString();
+  return {
+    historyId: `1s2d_yv_usr_ada_01_2026121712000${index}`,
+    playId: `play-${index}`,
+    fyudeeId: AUTH_USER.yvUserId,
+    fyugoId: "1s2d",
+    startedAt: iso,
+    completedAt: iso,
+    timeTaken: 20 + index,
+    result: "won",
+    gameVersion: "1.0.0",
+    createdAt: iso,
+    details: {
+      difficultyId: "easy",
+      difficultyName: "Easy",
+      codeLength: 4,
+      attemptCount: 2,
+      crackedAttemptNumber: 2,
+    },
+  };
+}
+
 function make1s2dHistoryItem(index: number): FyudeeGoHistoryDto {
   const iso = new Date(Date.UTC(2026, 11, 17, 12, 0, index)).toISOString();
   return {
+    historyId: `1s2d_yv_usr_ada_01_2026121712000${index}`,
     playId: `play-${index}`,
     fyudeeId: AUTH_USER.yvUserId,
     fyugoId: "1s2d",
@@ -142,8 +167,8 @@ describe("FYUni Stats & History UI, guest gate, pagination & izuzu hiding", () =
       },
     };
 
-    const page1Items = Array.from({ length: 7 }, (_, i) => make1s2dHistoryItem(10 - i));
-    const page2Items = Array.from({ length: 2 }, (_, i) => make1s2dHistoryItem(3 - i));
+    const page1Items = Array.from({ length: 7 }, (_, i) => make1s2dHistorySummaryItem(10 - i));
+    const page2Items = Array.from({ length: 2 }, (_, i) => make1s2dHistorySummaryItem(3 - i));
 
     let historyPage2Calls = 0;
     let completeCalls = 0;

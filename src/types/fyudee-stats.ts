@@ -9,8 +9,8 @@ export const FYUDEE_HISTORY_PAGE_SIZE = 7;
 
 export const FYUNI_GAME_VERSIONS: Record<PlayableFyugoId, string> = {
   "1s2d": "1.0.0",
-  "ultimate-tic-tac-toe": "1.0.0",
-  pandhidoku: "1.0.0",
+  "ultimate-tic-tac-toe": "1.1.0",
+  pandhidoku: "1.1.0",
 };
 
 // ---------------------------------------------------------------------------
@@ -68,6 +68,12 @@ export interface OneS2dHistoryDetails {
 export const UltimateModeSchema = z.enum(["one-fyudee", "two-fyudees"]);
 export const UltimateCellSchema = z.enum(["X", "O"]).nullable();
 
+export const UltimateRecordedMoveSchema = z.object({
+  boardIndex: z.number().int().min(0).max(8),
+  cellIndex: z.number().int().min(0).max(8),
+  player: z.enum(["X", "O"]),
+});
+
 export const UltimatePlaySubmissionSchema = z.object({
   mode: UltimateModeSchema,
   status: z.enum(["won", "draw"]),
@@ -78,6 +84,7 @@ export const UltimatePlaySubmissionSchema = z.object({
     X: z.string().trim().min(1).max(40),
     O: z.string().trim().min(1).max(40),
   }),
+  lastMove: UltimateRecordedMoveSchema.nullable().optional(),
 });
 
 export type UltimatePlaySubmission = z.infer<typeof UltimatePlaySubmissionSchema>;
@@ -104,6 +111,12 @@ export interface UltimateTicTacToeHistoryDetails {
   microBoardsWonO: number;
   microBoardsDrawn: number;
   winningMacroLine: [number, number, number] | null;
+  boardCells?: Array<"X" | "O" | null>;
+  lastMove?: {
+    boardIndex: number;
+    cellIndex: number;
+    player: "X" | "O";
+  } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +170,49 @@ export interface PandhidokuHistoryDetails {
   puzzleSeed: string;
   placedCount: number;
   placements: Array<{ row: number; col: number }>;
+  regionCells?: number[];
 }
+
+// ---------------------------------------------------------------------------
+// Lightweight History Summary Details (Stage 1 list projection)
+// ---------------------------------------------------------------------------
+
+export interface OneS2dHistorySummaryDetails {
+  difficultyId: OneS2dDifficultyIdDto;
+  difficultyName: string;
+  codeLength: number;
+  attemptCount: number;
+  crackedAttemptNumber?: number;
+}
+
+export interface UltimateTicTacToeHistorySummaryDetails {
+  mode: "one-fyudee" | "two-fyudees";
+  winner: "X" | "O" | null;
+  moveCount: number;
+  playerNames: {
+    X: string;
+    O: string;
+  };
+  microBoardsWonX: number;
+  microBoardsWonO: number;
+  microBoardsDrawn: number;
+  winningMacroLine: [number, number, number] | null;
+}
+
+export interface PandhidokuHistorySummaryDetails {
+  mode: "ascending" | "random";
+  size: number;
+  level?: number;
+  tierLabel?: string;
+  tailMode: "automatic" | "manual" | "pro";
+  placedCount: number;
+}
+
+export type FyugoHistorySummaryDetailsPayload =
+  | OneS2dHistorySummaryDetails
+  | UltimateTicTacToeHistorySummaryDetails
+  | PandhidokuHistorySummaryDetails
+  | Record<string, unknown>;
 
 // ---------------------------------------------------------------------------
 // Unified API DTOs (JSON-serializable)
@@ -203,6 +258,20 @@ export interface FyudeeGoHistoryDto<TDetails = FyugoHistoryDetailsPayload> {
   details: TDetails;
 }
 
+export interface FyudeeGoHistorySummaryDto<TDetails = FyugoHistorySummaryDetailsPayload> {
+  historyId: string;
+  playId: string;
+  fyudeeId: string;
+  fyugoId: PlayableFyugoId;
+  startedAt: string;
+  completedAt: string;
+  timeTaken?: number;
+  result?: string;
+  gameVersion?: string;
+  createdAt: string;
+  details: TDetails;
+}
+
 export interface PlaySessionStartResponse {
   ok: true;
   playId: string;
@@ -227,9 +296,16 @@ export interface FyudeeStatsApiResponse {
 export interface FyudeeHistoryApiResponse {
   ok: true;
   fyugoId: PlayableFyugoId;
-  items: FyudeeGoHistoryDto[];
+  items: FyudeeGoHistorySummaryDto[];
   nextCursor: string | null;
   hasMore: boolean;
+}
+
+export interface FyudeeHistoryDetailApiResponse {
+  ok: true;
+  fyugoId: PlayableFyugoId;
+  historyId: string;
+  item: FyudeeGoHistoryDto;
 }
 
 export type FirestoreHealthStatus = "missing_configuration" | "unavailable" | "operational";

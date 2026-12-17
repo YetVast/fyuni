@@ -2,10 +2,10 @@ import { NextRequest } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signHs256Jwt } from "@yetvast/auth/server";
+import { GET as historyDetailGet } from "@/app/api/fyugos/[fyugoId]/history/[historyId]/route";
 import { GET as historyGet } from "@/app/api/fyugos/[fyugoId]/history/route";
 import { POST as completePlayPost } from "@/app/api/fyugos/[fyugoId]/plays/complete/route";
 import { POST as startPlayPost } from "@/app/api/fyugos/[fyugoId]/plays/start/route";
-import { GET as statsGet } from "@/app/api/fyugos/[fyugoId]/stats/route";
 import { GET as firestoreHealthGet } from "@/app/api/health/firestore/route";
 import { FYUNI_CSRF_COOKIE, FYUNI_SESSION_COOKIE } from "@/lib/auth/session";
 import * as firebaseAdmin from "@/lib/firebase/admin";
@@ -32,9 +32,12 @@ import { validatePlayCompletion } from "@/lib/fyudee-stats/validation";
 import { generateUniquePuzzle } from "@/lib/fyugos/pandhidoku/generator";
 import type {
   FyudeeHistoryApiResponse,
-  FyudeeStatsApiResponse,
+  FyudeeHistoryDetailApiResponse,
+  OneS2dHistoryDetails,
+  PandhidokuHistoryDetails,
   PlayCompletionResponse,
   PlaySessionStartResponse,
+  UltimateTicTacToeHistoryDetails,
 } from "@/types/fyudee-stats";
 
 const TEST_SESSION_SECRET = "fyuni-test-session-secret-at-least-32-chars";
@@ -58,6 +61,7 @@ class InMemoryFirestoreMock {
   public failMissingIndexOnHistoryQuery = false;
   public failWritesOnPrefix: string | null = null;
   public observedLimits: number[] = [];
+  public observedSelectCalls: string[][] = [];
 
   private getComparableValue(val: unknown): number | string {
     if (val instanceof Timestamp) {
@@ -136,6 +140,38 @@ class InMemoryFirestoreMock {
     return docRef;
   }
 
+  private projectFieldPaths(
+    docData: Record<string, unknown>,
+    selectFields: string[],
+  ): Record<string, unknown> {
+    const projected: Record<string, unknown> = {};
+    for (const fieldPath of selectFields) {
+      const parts = fieldPath.split(".");
+      let src: unknown = docData;
+      for (const part of parts) {
+        if (src && typeof src === "object" && part in (src as Record<string, unknown>)) {
+          src = (src as Record<string, unknown>)[part];
+        } else {
+          src = undefined;
+          break;
+        }
+      }
+      if (src === undefined) {
+        continue;
+      }
+      let target: Record<string, unknown> = projected;
+      for (let i = 0; i < parts.length - 1; i += 1) {
+        const key = parts[i]!;
+        if (!target[key] || typeof target[key] !== "object") {
+          target[key] = {};
+        }
+        target = target[key] as Record<string, unknown>;
+      }
+      target[parts[parts.length - 1]!] = src;
+    }
+    return projected;
+  }
+
   private makeQuery(opts: {
     path: string;
     isCollectionGroup: boolean;
@@ -143,6 +179,7 @@ class InMemoryFirestoreMock {
     orderByFields: Array<{ field: string; dir: "asc" | "desc" }>;
     cursorDoc: MockDocSnapshot | null;
     limitCount: number | null;
+    selectFields: string[] | null;
   }) {
     const executeQuery = async () => {
       if (this.failReads) {
@@ -161,6 +198,9 @@ class InMemoryFirestoreMock {
 
       if (opts.limitCount !== null) {
         this.observedLimits.push(opts.limitCount);
+      }
+      if (opts.selectFields) {
+        this.observedSelectCalls.push([...opts.selectFields]);
       }
 
       const matchingEntries: Array<{ path: string; id: string; data: Record<string, unknown> }> =
@@ -218,12 +258,17 @@ class InMemoryFirestoreMock {
         filtered = filtered.slice(0, opts.limitCount);
       }
 
-      const docs = filtered.map((entry) => ({
-        id: entry.id,
-        ref: this.makeDocRef(entry.path),
-        exists: true,
-        data: () => ({ ...entry.data }),
-      }));
+      const docs = filtered.map((entry) => {
+        const projected = opts.selectFields
+          ? this.projectFieldPaths(entry.data, opts.selectFields)
+          : { ...entry.data };
+        return {
+          id: entry.id,
+          ref: this.makeDocRef(entry.path),
+          exists: true,
+          data: () => ({ ...projected }),
+        };
+      });
 
       return {
         docs,
@@ -248,6 +293,11 @@ class InMemoryFirestoreMock {
           ...opts,
           cursorDoc,
         }),
+      select: (...fields: string[]) =>
+        this.makeQuery({
+          ...opts,
+          selectFields: fields,
+        }),
       limit: (count: number) =>
         this.makeQuery({
           ...opts,
@@ -270,6 +320,7 @@ class InMemoryFirestoreMock {
           orderByFields: [],
           cursorDoc: null,
           limitCount: null,
+          selectFields: null,
         }),
       orderBy: (field: string, dir: "asc" | "desc" = "asc") =>
         this.makeQuery({
@@ -279,6 +330,17 @@ class InMemoryFirestoreMock {
           orderByFields: [{ field, dir }],
           cursorDoc: null,
           limitCount: null,
+          selectFields: null,
+        }),
+      select: (...fields: string[]) =>
+        this.makeQuery({
+          path,
+          isCollectionGroup: false,
+          whereFilters: [],
+          orderByFields: [],
+          cursorDoc: null,
+          limitCount: null,
+          selectFields: fields,
         }),
       limit: (count: number) =>
         this.makeQuery({
@@ -288,6 +350,7 @@ class InMemoryFirestoreMock {
           orderByFields: [],
           cursorDoc: null,
           limitCount: count,
+          selectFields: null,
         }),
     };
   }
@@ -304,6 +367,7 @@ class InMemoryFirestoreMock {
       orderByFields: [],
       cursorDoc: null,
       limitCount: null,
+      selectFields: null,
     });
   }
 
@@ -784,7 +848,7 @@ describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () 
       expect(retryBody.stats.totalPlays).toBe(1);
       expect(mockDb.countCollection("fyudeegohistory/yv_usr_p1/fyugos/1s2d/fyudeegos")).toBe(1);
 
-      // Retrieve 1s2d history via API
+      // Retrieve 1s2d history via API (lightweight summary projection only!)
       const h1Res = await historyGet(
         buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history`, {
           yvUserId: "yv_usr_p1",
@@ -795,6 +859,29 @@ describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () 
       const h1Body = (await h1Res.json()) as FyudeeHistoryApiResponse;
       expect(h1Body.items).toHaveLength(1);
       expect(h1Body.items[0]?.historyId).toBe("1s2d_yv_usr_p1_20261217022802");
+      expect(h1Body.items[0]?.details).not.toHaveProperty("attempts");
+      expect(h1Body.items[0]?.details).not.toHaveProperty("revealedSecret");
+      expect(mockDb.observedSelectCalls.length).toBeGreaterThan(0);
+
+      // Retrieve full 1s2d historical record via Detail API
+      const d1Res = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/1s2d_yv_usr_p1_20261217022802`,
+          { yvUserId: "yv_usr_p1" },
+        ),
+        {
+          params: Promise.resolve({
+            fyugoId: "1s2d",
+            historyId: "1s2d_yv_usr_p1_20261217022802",
+          }),
+        },
+      );
+      expect(d1Res.status).toBe(200);
+      const d1Body = (await d1Res.json()) as FyudeeHistoryDetailApiResponse;
+      expect(d1Body.historyId).toBe("1s2d_yv_usr_p1_20261217022802");
+      const d1Details = d1Body.item.details as OneS2dHistoryDetails;
+      expect(d1Details.revealedSecret).toBe("5234");
+      expect(d1Details.attempts).toHaveLength(2);
 
       // 2. Ultimate Tic-Tac-Toe completion & retrieval
       const utttStart = issuePlaySession({
@@ -840,6 +927,25 @@ describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () 
       });
       expect(utttHist.items).toHaveLength(1);
       expect(utttHist.items[0]?.historyId).toBe("ultimate-tic-tac-toe_yv_usr_p1_20261217022807");
+      expect(utttHist.items[0]?.details).not.toHaveProperty("boardCells");
+
+      const utttDetailRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/ultimate-tic-tac-toe/history/ultimate-tic-tac-toe_yv_usr_p1_20261217022807`,
+          { yvUserId: "yv_usr_p1" },
+        ),
+        {
+          params: Promise.resolve({
+            fyugoId: "ultimate-tic-tac-toe",
+            historyId: "ultimate-tic-tac-toe_yv_usr_p1_20261217022807",
+          }),
+        },
+      );
+      expect(utttDetailRes.status).toBe(200);
+      const utttDetail = ((await utttDetailRes.json()) as FyudeeHistoryDetailApiResponse).item
+        .details as UltimateTicTacToeHistoryDetails;
+      expect(utttDetail.boardCells).toHaveLength(81);
+      expect(utttDetail.boardCells?.[0]).toBe("X");
 
       // 3. Pandhidoku completion & retrieval
       const pdkPuzzle = generateUniquePuzzle({ size: 5, seed: "server-test-pdk-1" });
@@ -873,6 +979,26 @@ describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () 
       });
       expect(pdkHist.items).toHaveLength(1);
       expect(pdkHist.items[0]?.historyId).toBe("pandhidoku_yv_usr_p1_20261217022807");
+      expect(pdkHist.items[0]?.details).not.toHaveProperty("regionCells");
+      expect(pdkHist.items[0]?.details).not.toHaveProperty("placements");
+
+      const pdkDetailRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/pandhidoku/history/pandhidoku_yv_usr_p1_20261217022807`,
+          { yvUserId: "yv_usr_p1" },
+        ),
+        {
+          params: Promise.resolve({
+            fyugoId: "pandhidoku",
+            historyId: "pandhidoku_yv_usr_p1_20261217022807",
+          }),
+        },
+      );
+      expect(pdkDetailRes.status).toBe(200);
+      const pdkDetail = ((await pdkDetailRes.json()) as FyudeeHistoryDetailApiResponse).item
+        .details as PandhidokuHistoryDetails;
+      expect(pdkDetail.regionCells).toHaveLength(25);
+      expect(pdkDetail.placements).toHaveLength(5);
 
       const stats = await getFyudeeGoStats("yv_usr_p1", "pandhidoku", mockDb as never);
       expect(stats?.wins).toBe(1);
@@ -1230,6 +1356,137 @@ describe("FYUni Fyudee Statistics, FyudeeGo History & Firebase Integration", () 
         mockDb.getDocument("fyudeegohistory/yv999/fyugos/1s2d/fyudeegos/1s2d_yv999_20261217022802")
           ?.timeTaken,
       ).toBe(999);
+    });
+  });
+
+  describe("History Detail endpoint security, ownership & error handling", () => {
+    it("enforces authentication, cross-user isolation, cross-fyugo isolation, and 400/404/503 responses", async () => {
+      vi.spyOn(firebaseAdmin, "getFirestoreDb").mockReturnValue(mockDb as never);
+
+      const ts = Timestamp.fromDate(new Date("2026-12-17T02:28:02.000Z"));
+      const ownerDocId = "1s2d_yv_usr_owner_20261217022802";
+      mockDb.seedDocument(`fyudeegohistory/yv_usr_owner/fyugos/1s2d/fyudeegos/${ownerDocId}`, {
+        playId: "play-owner-1",
+        fyudeeId: "yv_usr_owner",
+        fyugoId: "1s2d",
+        startedAt: ts,
+        completedAt: ts,
+        timeTaken: 42,
+        result: "won",
+        gameVersion: "1.0.0",
+        createdAt: ts,
+        details: {
+          difficultyId: "god",
+          difficultyName: "God Mode",
+          codeLength: 7,
+          attemptCount: 2,
+          crackedAttemptNumber: 2,
+          revealedSecret: "ABCDEFG",
+          attempts: [
+            { attemptNumber: 1, guess: "HIJKLMN", spotOn: 0, displaced: 0, result: "0S0D" },
+            { attemptNumber: 2, guess: "ABCDEFG", spotOn: 7, displaced: 0, result: "7S0D" },
+          ],
+        },
+      });
+
+      // 1. Unauthenticated -> 401
+      const guestDetailRes = await historyDetailGet(
+        new NextRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/${ownerDocId}`),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ownerDocId }) },
+      );
+      expect(guestDetailRes.status).toBe(401);
+
+      // 2. Expired session -> 401 + cleared cookie
+      const expiredToken = createSignedFyudeeCookie("yv_usr_owner", -60);
+      const expiredDetailRes = await historyDetailGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/${ownerDocId}`, {
+          sessionTokenOverride: expiredToken,
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ownerDocId }) },
+      );
+      expect(expiredDetailRes.status).toBe(401);
+      expect(expiredDetailRes.cookies.get(FYUNI_SESSION_COOKIE)?.value).toBe("");
+
+      // 3. Another Fyudee (even passing ?fyudeeId=yv_usr_owner) -> 404 (cannot access owner's record)
+      const otherUserRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/${ownerDocId}?fyudeeId=yv_usr_owner`,
+          { yvUserId: "yv_usr_intruder" },
+        ),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ownerDocId }) },
+      );
+      expect(otherUserRes.status).toBe(404);
+      expect((await otherUserRes.json()).error).toBe("history_not_found");
+
+      // 4. Owner requesting record under wrong Fyugo -> 404
+      const wrongFyugoRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/pandhidoku/history/${ownerDocId}`,
+          { yvUserId: "yv_usr_owner" },
+        ),
+        { params: Promise.resolve({ fyugoId: "pandhidoku", historyId: ownerDocId }) },
+      );
+      expect(wrongFyugoRes.status).toBe(404);
+
+      // 5. Unknown Fyugo -> 404
+      const unknownFyugoRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/not-a-game/history/${ownerDocId}`,
+          { yvUserId: "yv_usr_owner" },
+        ),
+        { params: Promise.resolve({ fyugoId: "not-a-game", historyId: ownerDocId }) },
+      );
+      expect(unknownFyugoRes.status).toBe(404);
+
+      // 6. Non-existent record -> 404
+      const missingDocRes = await historyDetailGet(
+        buildAuthenticatedRequest(
+          `${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/1s2d_yv_usr_owner_20990101000000`,
+          { yvUserId: "yv_usr_owner" },
+        ),
+        {
+          params: Promise.resolve({
+            fyugoId: "1s2d",
+            historyId: "1s2d_yv_usr_owner_20990101000000",
+          }),
+        },
+      );
+      expect(missingDocRes.status).toBe(404);
+
+      // 7. Invalid historyId format -> 400
+      const invalidIdRes = await historyDetailGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/..`, {
+          yvUserId: "yv_usr_owner",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ".." }) },
+      );
+      expect(invalidIdRes.status).toBe(400);
+      expect((await invalidIdRes.json()).error).toBe("invalid_history_id");
+
+      // 8. Owner with valid session -> 200 full record
+      const ownerRes = await historyDetailGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/${ownerDocId}`, {
+          yvUserId: "yv_usr_owner",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ownerDocId }) },
+      );
+      expect(ownerRes.status).toBe(200);
+      const ownerBody = (await ownerRes.json()) as FyudeeHistoryDetailApiResponse;
+      expect(ownerBody.item.historyId).toBe(ownerDocId);
+      expect((ownerBody.item.details as OneS2dHistoryDetails).revealedSecret).toBe("ABCDEFG");
+
+      // 9. Firestore read failure -> 503 without leaking credentials
+      mockDb.failReads = true;
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const unavailableDetailRes = await historyDetailGet(
+        buildAuthenticatedRequest(`${TEST_APP_ORIGIN}/api/fyugos/1s2d/history/${ownerDocId}`, {
+          yvUserId: "yv_usr_owner",
+        }),
+        { params: Promise.resolve({ fyugoId: "1s2d", historyId: ownerDocId }) },
+      );
+      expect(unavailableDetailRes.status).toBe(503);
+      expect((await unavailableDetailRes.json()).code).toBe("firestore_unavailable");
+      expect(consoleErrorSpy).toHaveBeenCalled();
     });
   });
 });
